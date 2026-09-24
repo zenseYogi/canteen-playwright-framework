@@ -30,9 +30,16 @@ export class HomeScreen extends BaseScreen {
   // changes daily. isOnRoute() in utils/login-flow.ts had to change its
   // comparison logic to match (formats and compares an absolute date rather
   // than reading a relative-day prefix).
-  private readonly currentDateBadge =
-    '//android.view.View[starts-with(@content-desc,"January") or starts-with(@content-desc,"February") or starts-with(@content-desc,"March") or starts-with(@content-desc,"April") or starts-with(@content-desc,"May") or starts-with(@content-desc,"June") or starts-with(@content-desc,"July") or starts-with(@content-desc,"August") or starts-with(@content-desc,"September") or starts-with(@content-desc,"October") or starts-with(@content-desc,"November") or starts-with(@content-desc,"December")]';
+  // private readonly currentDateBadge =
+  //   '//android.view.View[starts-with(@content-desc,"January") or starts-with(@content-desc,"February") or starts-with(@content-desc,"March") or starts-with(@content-desc,"April") or starts-with(@content-desc,"May") or starts-with(@content-desc,"June") or starts-with(@content-desc,"July") or starts-with(@content-desc,"August") or starts-with(@content-desc,"September") or starts-with(@content-desc,"October") or starts-with(@content-desc,"November") or starts-with(@content-desc,"December")]';
   private readonly routeBadge = '//android.view.View[starts-with(@content-desc,"Route")]';
+
+
+  private readonly currentDateBadge =
+  '//android.view.View[starts-with(@content-desc,"Mon ") or starts-with(@content-desc,"Tue ") or starts-with(@content-desc,"Wed ") or starts-with(@content-desc,"Thu ") or starts-with(@content-desc,"Fri ") or starts-with(@content-desc,"Sat ") or starts-with(@content-desc,"Sun ") or contains(@content-desc,"January") or contains(@content-desc,"February") or contains(@content-desc,"March") or contains(@content-desc,"April") or contains(@content-desc,"May") or contains(@content-desc,"June") or contains(@content-desc,"July") or contains(@content-desc,"August") or contains(@content-desc,"September") or contains(@content-desc,"October") or contains(@content-desc,"November") or contains(@content-desc,"December")]';
+
+
+
   // The "Select a day" bottom sheet's own TODAY card (content-desc packs
   // the label and date together, e.g. "TODAY\nAugust 7, 2026") - used by
   // returnToHome() to dismiss this sheet if left open.
@@ -128,8 +135,8 @@ export class HomeScreen extends BaseScreen {
   // }
   
 
-  private readonly currentDateBadge =
-  '//android.widget.Button[@content-desc="Open navigation menu"]/following-sibling::android.view.View[1]';
+  // private readonly currentDateBadge =
+  // '//android.widget.Button[@content-desc="Open navigation menu"]/following-sibling::android.view.View[1]';
 
 // async getCurrentDateText(): Promise<string> {
 //   const el = await this.driver.$(this.currentDateBadge);
@@ -433,7 +440,7 @@ export class HomeScreen extends BaseScreen {
    */
   async returnToHome(maxBackPresses = 10): Promise<void> {
     let reachedHamburger = false;
-    for (let i = 0; i < maxBackPresses; i++) {
+    for (let i = 0; i < maxBackPresses; i++) {  
       if (await this.isVisible(this.hamburgerIcon)) {
         reachedHamburger = true;
         break;
@@ -521,14 +528,16 @@ export class HomeScreen extends BaseScreen {
       //
       // Relaunching is safe here: it terminates and reactivates the app WITHOUT
       // clearing data, so the login survives (see BaseScreen.relaunchApp).
-      await this.relaunchApp();
+
+      
+      // await this.relaunchApp();
       for (let i = 0; i < maxBackPresses; i++) {
         if (await this.isVisible(this.hamburgerIcon)) {
           reachedHamburger = true;
           break;
         }
         await this.pressKeyCode(4);
-        await this.driver.pause(700);
+        await this.driver.pause(1000);
       }
     }
     if (!reachedHamburger) {

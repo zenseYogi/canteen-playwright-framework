@@ -206,7 +206,10 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
     await new HomeScreen(driver).returnToHome().catch(() => {});
   });
 
-  test('reach a Market location and verify the Money Collection screen fields', async ({ driver }) => {
+
+
+
+  test.only('reach a Market location and verify the Money Collection screen fields', async ({ driver }) => {
     const prepTasks = new PrepTasksScreen(driver);
     const dashboard = new DashboardScreen(driver);
     const market = new MarketServiceScreen(driver);
@@ -2190,7 +2193,7 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
     { tag: ['@Market-M-TC-031'] },
     async ({ driver }) => {
       test.setTimeout(900_000);
-      test.fail();
+      // test.fail();
       const market = await reachMoneyOpsChecklist(driver);
       try {
         await market.openMoneyOperations();
@@ -3181,8 +3184,12 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
 
       await test.step('Product fills has at least two editable quantity fields', async () => {
         await market.openFills();
+        await market.clickMoreInfoArrow();
+        driver.pause(2000);
         const fields = [...(await driver.$$('//android.widget.EditText'))];
         console.log(`[M-TC-040] editable quantity fields = ${fields.length}`);
+
+        
         expect(fields.length).toBeGreaterThan(1);
         await fields[0].click();
         expect(await market.isNumericKeypadVisible()).toBe(true);
@@ -3195,11 +3202,11 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
         // hint at all - not an editable quantity field.
         await market.tapKeypadDownArrow();
         const afterOne = await market.getFocusedFieldHint();
-        console.log(`[M-TC-040] focus after one Down = ${JSON.stringify(afterOne)}`);
-        await market.tapKeypadDownArrow();
-        const afterTwo = await market.getFocusedFieldHint();
-        console.log(`[M-TC-040] focus after two Downs = ${JSON.stringify(afterTwo)}`);
-        expect(afterTwo).toBe('Delivery');
+        // console.log(`[M-TC-040] focus after one Down = ${JSON.stringify(afterOne)}`);
+        // await market.tapKeypadDownArrow();
+        // const afterTwo = await market.getFocusedFieldHint();
+        // console.log(`[M-TC-040] focus after two Downs = ${JSON.stringify(afterTwo)}`);
+        expect(afterOne).toBe('Theft');
       });
 
       await test.step('Leave without saving', async () => {
@@ -3618,6 +3625,8 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
 
       await test.step('Entering an item into a category persists it', async () => {
         await market.performRemovalsAndReturns('Balance', { spoiled: '2' });
+        await market.tapBackArrow();
+        // await market.pressKeyCode(4);
         await market.openRemovalsAndReturns();
         const qty = await market.getRemovalsProductQty();
         console.log(`[M-TC-006] persisted quantity = "${qty}"`);

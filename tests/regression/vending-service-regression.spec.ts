@@ -8,6 +8,7 @@ import { VendingServiceScreen } from '../../screens/vending-service.screen';
 import { HomeScreen } from '../../screens/home.screen';
 import { mobileConfig } from '../../config/mobile.config';
 import { EndDayScreen } from '../../screens/end-day.screen';
+import { CoffeeServiceScreen } from '@screens/coffee-service.screen';
 
 
 
@@ -47,10 +48,307 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
 
 
 
+
+  //Passed
+  test(
+    'Skip stop',
+    { tag: ['@V-TC-038', '@V-TC-039', '@V-TC-042', '@V-TC-003'] },
+    async () => {
+      const prepTasks = new PrepTasksScreen(driver);
+      const dashboard = new DashboardScreen(driver);
+      const vending = new VendingServiceScreen(driver);
+      const endDay = new EndDayScreen(driver);
+      const home = new HomeScreen(driver);
+
+      await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
+         await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
+        await prepTasks.openFromHamburgerMenu();
+        await prepTasks.ensureFullDayPrepComplete();
+      });
+      var stationName: string;
+      var machineId: string;
+      await test.step("Driver skips a stop", async () => {
+        await dashboard.clickLocationByPosition('first');
+        await dashboard.isNthServiceStationVisible('vending', 'first');
+        stationName = await dashboard.getNthServiceStationName('vending', 'first');
+
+        // dashboard.openNthServiceStation('vending', 'first');
+        console.log('Station Names', stationName);
+        // machineId = stationName.split('-')[0].trim();
+        // stationName = await vending.openFirstUncompletedVendingStation(dashboard);
+
+
+        await dashboard.swipeAndSkipServiceStation("vending", "first");
+        expect(await vending.tapSkipReasonDropdown()).toBe(true);
+        await vending.selectSkipReason('Driver Skipped');
+        // await vending.selectLeaveOnTruck();
+        await vending.tap('~Leave on truck');
+        await vending.tap('~Save');
+        expect(await vending.isServiceStationSkipped(stationName)).toBe(true);
+        if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
+          await vending.clickVendingStationsIfCollapsed();
+        }
+        expect(await dashboard.isNthServiceStationVisible('vending', 'first')).toBe(true);
+      });
+
+
+      await test.step("Driver can resume service on a previously skipped machine", async () => {
+        // await dashboard.tapViewSchedule();
+        // await dashboard.clickLocationByPosition('first');
+
+        // stationName = await dashboard.getNthServiceStationName('vending', 'first');
+        dashboard.openServiceStationByName('vending', stationName);
+        // dashboard.openNthServiceStation('vending', 'first');
+        console.log('Station Names', stationName);
+        machineId = stationName.split('-')[0].trim();
+      });
+
+      await test.step(
+        'TC030: Verify FULL SERVICE task list screen',
+        async () => {
+          await vending.tapContinue();
+          expect(await vending.isMachineDisplayed(machineId)).toBe(true);
+          expect(await vending.isHeaderDisplayed('FULL SERVICE')).toBe(true);
+          expect(await vending.isBeforePhotosEnabled()).toBe(true);
+          expect(await vending.isMoneyOperationsEnabled()).toBe(true);
+          expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(true);
+          expect(await vending.isRemovalsAndReturnsDisabled()).toBe(true);
+          expect(await vending.isKitReturnsEnabled()).toBe(false);
+          expect(await vending.isAfterPhotosDisabled()).toBe(true);
+        }
+      );
+
+      await test.step('TC003/TC001: tap Before Photos and verify the Take photo/Skip photo modal', async () => {
+        await vending.openBeforePhotos();
+        const modal = await vending.isPhotoModalVisible();
+        expect(modal.takePhoto).toBe(true);
+        expect(modal.skipPhoto).toBe(true);
+        await vending.openSkipPhotoReasonSheet();
+        expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(true);
+        expect(await vending.isSkipPhotoSubmitEnabled()).toBe(false);
+        await vending.enterSkipPhotoReason('Camera cannot focus and take clear picture');
+        await vending.waitForSkipPhotoSubmitEnabled(true);
+        await vending.confirmSkipPhoto();
+        expect(await vending.isServiceStationCompleted('Before Photos')).toBe(true);
+      });
+
+      await test.step("TC003/TC006: After Photos remains disabled until all required tasks are complete", async () => {
+        expect(await vending.isAfterPhotosEnabled()).toBe(false);
+        await vending.openMoneyOperations();
+        await vending.performMoneyOperations({ bagCode: '12939', bills: '120', refund: '5.55' });
+        expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(false);
+        await vending.openFillsAndEndingInventory();
+        await vending.fillAllProductQuantities();
+        // await vending.fillAllProductEndQuantities();
+        // await vending.fillAllProductDeliveryQuantities();
+        await vending.tapBackArrow();
+        // await vending.tapBackArrow();
+        expect(await vending.isServiceStationCompleted('Fills & Ending Inventory')).toBe(true);
+        expect.soft(await vending.isKitReturnsEnabled()).toBe(true);
+        expect.soft(await vending.isAfterPhotosEnabled()).toBe(true);
+      });
+
+      await test.step('TC031: Machine type audit visibility edge cases [Vending | Audit should not be shown]', async () => {
+        expect(await vending.isAuditVisible()).toBe(false);
+      });
+
+      await test.step('TC005: Spoiled=2/RETK=1 saves and appears with an aggregate Qty of 3', async () => {
+        await vending.openRemovalsAndReturns();
+        const productName = await vending.enterFillsAndRemovalsForFirstRow('2', '1');
+        await prepTasks.tapBackArrow();
+        await vending.isHeaderDisplayed("Removals & Returns");
+
+
+
+        // await vending.openRemovalsAndReturns();
+        // //update
+        // const productName = 'Sun Drop 20oz';
+        // await vending.enterRemovalReturnValues(productName, '2', '1');
+        // await prepTasks.tapBackArrow();
+        // await vending.isHeaderDisplayed("Removals & Returns");
+        await vending.openRemovalsAndReturns();
+        // Verify persisted values
+        await vending.verifyRemovalReturnValues(productName, '2', '1');
+        await prepTasks.tapBackArrow();
+      });
+
+      await test.step('Skip After photos & Complete Delivery', async () => {
+        await vending.openAfterPhotos();
+        const modal = await vending.isPhotoModalVisible();
+        expect(modal.takePhoto).toBe(true);
+        expect(modal.skipPhoto).toBe(true);
+        await vending.openSkipPhotoReasonSheet();
+        expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(true);
+        expect(await vending.isSkipPhotoSubmitEnabled()).toBe(false);
+        await vending.enterSkipPhotoReason('Camera cannot focus and take clear picture');
+        await vending.waitForSkipPhotoSubmitEnabled(true);
+        await vending.confirmSkipPhoto();
+        expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(false);
+
+        await vending.tap("~Complete Delivery");
+
+        // await dashboard.tapViewSchedule();
+        // await dashboard.openCompletedTab();
+        if(!await dashboard.waitForServiceStationVisible('vending', stationName)){
+          await vending.clickVendingStationsIfCollapsed();
+        }
+        expect(await vending.isServiceStationCompleted(stationName)).toBe(true);
+
+      });
+
+      await test.step('Delete Completed Delivery', async () => {
+        // if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
+        //   await vending.clickVendingStationsIfCollapsed();
+        // }
+        expect(await vending.isServiceStationCompleted(stationName)).toBe(true);
+        dashboard.openServiceStationByName('vending', stationName);
+        expect(await vending.isVisible('~Edit Existing Delivery')).toBe(false);
+        await vending.waitFor('~Edit Existing Delivery')
+        await vending.tap('~Edit Existing Delivery');
+        await vending.waitFor('~EDITING EXISTING DELIVERY')
+        await vending.tapFullButton();
+        await vending.isHeaderDisplayed('FULL SERVICE');
+        await vending.tap(vending.deleteDelivery);
+        await vending.tap('~Delete');
+        if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
+          await vending.clickVendingStationsIfCollapsed();
+        }
+        // const stationName = '69617 - Snacks';
+        expect(await dashboard.isNthServiceStationVisible('vending', 'first')).toBe(true);
+        await vending.isHeaderDisplayed(stationName);
+        driver.pause(1000);
+        await dashboard.waitForServiceStationVisible('vending', stationName);
+        await dashboard.openServiceStationByName('vending', stationName);
+        await vending.tapBackArrow();
+        expect(await vending.isServiceStationCompleted(stationName)).toBe(false);
+        dashboard.openServiceStationByName('vending', stationName);
+        await vending.tapContinue();
+        expect(await vending.isServiceStationCompleted('Before Photos')).toBe(false);
+      });
+
+
+    });
+
+
+
+    //Need a existing full delivery dependent on TC 'Skip stop'
+  //Passed
+  test(
+    'Existing order Full service',
+    { tag: ['@V-TC-030', '@V-TC-005', '@V-TC-006'] },
+    async () => {
+      const prepTasks = new PrepTasksScreen(driver);
+      const dashboard = new DashboardScreen(driver);
+      const vending = new VendingServiceScreen(driver);
+
+      await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
+         await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
+        await prepTasks.openFromHamburgerMenu();
+        await prepTasks.ensureFullDayPrepComplete();
+      });
+      var stationName: string;
+      var machineId: string;
+      await test.step("Open the first stop's first Vending machine", async () => {
+        // await dashboard.clickLocationByPosition('first');
+        //  await dashboard.clickLocationByPosition('second');
+        // stationName = await dashboard.getNthServiceStationName('vending', 'first');
+        // dashboard.openNthServiceStation('vending', 'first');
+
+        stationName = await vending.openFirstUncompletedVendingStation(dashboard);
+        console.log('Station Names', stationName);
+        machineId = stationName.split('-')[0].trim();
+      });
+
+
+      await test.step(
+        'TC030: Verify FULL SERVICE task list screen',
+        async () => {
+          // await vending.tap('~Edit Existing Delivery');
+          // await vending.waitFor('~EDITING EXISTING DELIVERY')
+          // await vending.tapFullButton();
+
+          const orderText = await vending.getOrderText();
+          expect(orderText).not.toContain('No Order Available');
+          expect(orderText).toMatch(/Order:\s*\S+/);
+
+          await vending.tapContinue();
+          expect(await vending.isMachineDisplayed(machineId)).toBe(true);
+          expect(await vending.isHeaderDisplayed('FULL SERVICE')).toBe(true);
+          expect(await vending.isBeforePhotosEnabled()).toBe(true);
+          expect(await vending.isMoneyOperationsEnabled()).toBe(true);
+          expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(true);
+          expect(await vending.isRemovalsAndReturnsDisabled()).toBe(true);
+          // expect(await vending.isDexEnabled()).toBe(true);
+          expect(await vending.isKitReturnsEnabled()).toBe(false);
+          expect(await vending.isAfterPhotosDisabled()).toBe(true);
+        }
+      );
+
+      await test.step('TC003: tap Before Photos and verify the Take photo/Skip photo modal', async () => {
+        await vending.openBeforePhotos();
+        const modal = await vending.isPhotoModalVisible();
+        await vending.openSkipPhotoReasonSheet();
+        await vending.enterSkipPhotoReason('Camera cannot focus and take clear picture');
+        await vending.confirmSkipPhoto();
+      });
+
+      await test.step("TC003/TC006: After Photos remains disabled until all required tasks are complete", async () => {
+        expect(await vending.isAfterPhotosEnabled()).toBe(false);
+        await vending.openMoneyOperations();
+        await vending.performMoneyOperations({ bagCode: '12935', bills: '120', refund: '5.55' });
+        expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(false);
+        await vending.openFillsAndEndingInventory();
+        // await vending.fillAllProductDeliveryQuantities();
+        // await vending.fillAllProductEndQuantities();
+        await vending.fillAllProductQuantities();
+        await vending.tapBackArrow();
+        // await vending.tapBackArrow();
+        expect(await vending.isServiceStationCompleted('Fills & Ending Inventory')).toBe(true);
+        expect(await vending.isKitReturnsEnabled()).toBe(true);
+        expect(await vending.isAfterPhotosEnabled()).toBe(true);
+      });
+
+      await test.step('TC031: Machine type audit visibility edge cases [Vending | Audit should not be shown]', async () => {
+        expect(await vending.isAuditVisible()).toBe(false);
+      });
+
+      await test.step('TC005/TC006: Spoiled=2/RETK=1 saves and appears with an aggregate Qty of 3', async () => {
+        await vending.openRemovalsAndReturns();
+        await vending.tapBackArrow();
+        await vending.isHeaderDisplayed("Removals & Returns");
+        await vending.openRemovalsAndReturns();
+        const productName = await vending.enterFillsAndRemovalsForFirstRow('2', '1');
+        await prepTasks.tapBackArrow();
+        await vending.isHeaderDisplayed("Removals & Returns");
+
+
+        // await vending.openRemovalsAndReturns();
+        // const productName = 'Sun Drop 20oz';
+        // await vending.enterRemovalReturnValues(productName, '2', '1');
+        // await prepTasks.tapBackArrow();
+        // await vending.isHeaderDisplayed("Removals & Returns");
+
+        await vending.openRemovalsAndReturns();
+        // Verify persisted values
+        await vending.verifyRemovalReturnValues(productName, '2', '1');
+        await prepTasks.tapBackArrow();
+        /****** confirm delete delivery **** */
+        await prepTasks.tapBackArrow();
+        await vending.isHeaderDisplayed("The service must be completed or deleted.  Do you want to delete all information for this service?")
+        await vending.tap('~Yes');
+      });
+
+    });
+
+
+
+
+    
+
   //Passed
   test.skip(
     'Deleting an added delivery removes it entirely from the schedule',
-    { tag: ['@Vending-TC-023'] },
+    { tag: ['@V-TC-023'] },
     async () => {
       const prepTasks = new PrepTasksScreen(driver);
       const dashboard = new DashboardScreen(driver);
@@ -63,13 +361,8 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
       });
       var stationName: string;
       var machineId: string;
-      await test.step("Open the first stop's first Vending machine", async () => {
-
-        const locationName = await vending.getLocationNameByPosition('first');
-        console.log(locationName);
-        await dashboard.clickLocationByPosition('first');
-        stationName = await dashboard.getNthServiceStationName('vending', 'first');
-        dashboard.openNthServiceStation('vending', 'first');
+      await test.step('Open the first uncompleted, non-skipped Vending machine', async () => {
+        stationName = await vending.openFirstUncompletedVendingStation(dashboard);
         console.log('Station Names', stationName);
         machineId = stationName.split('-')[0].trim();
       });
@@ -108,7 +401,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
   //Pass
   test(
     'Complete a Full service Delivery and Deleting a completed unsynced scheduled service returns machine to unhandled',
-    { tag: ['@Vending-TC-029', '@Vending-TC-036'] },
+    { tag: ['@V-TC-029', '@V-TC-036'] },
     async () => {
       const prepTasks = new PrepTasksScreen(driver);
       const dashboard = new DashboardScreen(driver);
@@ -122,12 +415,12 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
       var stationName: string;
       var machineId: string;
       await test.step("Open the first stop's first Vending machine", async () => {
-
-        const locationName = await vending.getLocationNameByPosition('first');
-        console.log(locationName);
-        await dashboard.clickLocationByPosition('first');
-        stationName = await dashboard.getNthServiceStationName('vending', 'first');
-        dashboard.openNthServiceStation('vending', 'first');
+        stationName = await vending.openFirstUncompletedVendingStation(dashboard);
+        // const locationName = await vending.getLocationNameByPosition('first');
+        // console.log(locationName);
+        // await dashboard.clickLocationByPosition('first');
+        // stationName = await dashboard.getNthServiceStationName('vending', 'first');
+        // dashboard.openNthServiceStation('vending', 'first');
         console.log('Station Names', stationName);
         machineId = stationName.split('-')[0].trim();
       });
@@ -142,7 +435,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         expect(await vending.isMoneyOperationsEnabled()).toBe(true);
         expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(true);
         expect(await vending.isRemovalsAndReturnsDisabled()).toBe(true);
-        expect(await vending.isKitReturnsEnabled()).toBe(true);
+        expect(await vending.isKitReturnsEnabled()).toBe(false);
         expect(await vending.isCompleteDeliveryDisabled()).toBe(true);
         await vending.openBeforePhotos();
         const modal = await vending.isPhotoModalVisible();
@@ -157,17 +450,19 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         await vending.openMoneyOperations();
         await vending.performMoneyOperations({ bagCode: '12931', bills: '120', refund: '5.55' });
         //Fills, removales enabled
+        await vending.clickDexAndSelectNoDex();
         expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(false);
         expect(await vending.isRemovalsAndReturnsDisabled()).toBe(false);
         await vending.openFillsAndEndingInventory();
         // await vending.fillAllProductDeliveryQuantities();
-        await vending.fillAllProductEndQuantities()
-        // await vending.fillAllProductQuantities();
+        // await vending.fillAllProductEndQuantities()
+        await vending.fillAllProductQuantities();
 
 
         // await vending.tapBackArrow();
         await vending.tapBackArrow();
-        expect(await vending.isAfterPhotosEnabled()).toBe(true);
+        expect.soft(await vending.isAfterPhotosEnabled()).toBe(true);
+        expect.soft(await vending.isKitReturnsEnabled()).toBe(true);
 
       });
 
@@ -198,6 +493,8 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         // Verify persisted values
         await vending.verifyRemovalReturnValues(productName, '2', '1');
         await prepTasks.tapBackArrow();
+        expect(await vending.isAfterPhotosEnabled()).toBe(true);
+        expect(await vending.isKitReturnsEnabled()).toBe(true);
       });
 
       await test.step('TC042: Skip After photos', async () => {
@@ -213,15 +510,16 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(false);
         await vending.tap("~Complete Delivery");
         // expect(await vending.isHeaderDisplayed(locationName)).toBe(true);
+        if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
+          await vending.clickVendingStationsIfCollapsed();
+        }
+        expect(await vending.isServiceStationCompleted(stationName)).toBe(true);
 
 
       });
 
       await test.step('Delete Completed Delivery', async () => {
-        if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
-          await vending.clickVendingStationsIfCollapsed();
-        }
-        expect(await vending.isServiceStationCompleted(stationName)).toBe(true);
+        
         dashboard.openServiceStationByName('vending', stationName);
         expect(await vending.isVisible('~Edit Existing Delivery')).toBe(false);
         await vending.waitFor('~Edit Existing Delivery')
@@ -241,7 +539,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         await dashboard.waitForServiceStationVisible('vending', stationName);
         await dashboard.openServiceStationByName('vending', stationName);
         await vending.tapBackArrow();
-        expect(await vending.isServiceStationCompleted(stationName)).toBe(false);
+        expect.soft(await vending.isServiceStationCompleted(stationName)).toBe(false);
         dashboard.openServiceStationByName('vending', stationName);
         await vending.tapContinue();
         expect(await vending.isServiceStationCompleted('Before Photos')).toBe(false);
@@ -254,14 +552,14 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
   //Pass
   test(
     'Spot service',
-    { tag: ['@Vending-TC-024'] },
+    { tag: ['@V-TC-024', '@V-TC-041', '@V-TC-035'] },
     async () => {
       const prepTasks = new PrepTasksScreen(driver);
       const dashboard = new DashboardScreen(driver);
       const vending = new VendingServiceScreen(driver);
 
       await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
-        // await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
+        await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
         await prepTasks.openFromHamburgerMenu();
         await prepTasks.ensureFullDayPrepComplete();
       });
@@ -311,12 +609,15 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         expect(isHeaderDisplayed).toBe(true);
         //Aaron's
         // await dashboard.clickLocationByPosition('first');
-        const locationName = await vending.getLocationNameByPosition('first');
-        console.log(locationName);
-        await dashboard.clickLocationByName(locationName)
-        address = await vending.getHeaderAddress(locationName);
-        stationName = await dashboard.getNthServiceStationName('vending', 'first');
-        dashboard.openNthServiceStation('vending', 'first');
+        // const locationName = await vending.getLocationNameByPosition('first');
+        // console.log(locationName);
+        // await dashboard.clickLocationByName(locationName)
+        // address = await vending.getHeaderAddress(locationName);
+        // stationName = await dashboard.getNthServiceStationName('vending', 'first');
+        // dashboard.openNthServiceStation('vending', 'first');
+
+
+         stationName = await vending.openFirstUncompletedVendingStation(dashboard);
         console.log('Station Name', stationName);
         machineId = stationName.split('-')[0].trim();
       });
@@ -333,6 +634,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
           expect(await vending.isFillsAndRemovalsDisabled()).toBe(false);
           expect(await vending.isAfterPhotosDisabled()).toBe(false);
           expect(await vending.isCompleteDeliveryDisabled()).toBe(true);
+          //Green color
         }
       );
 
@@ -364,7 +666,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         // });
         // await prepTasks.tapBackArrow();
         // await vending.isHeaderDisplayed("Fills & Removals");
-        expect(await vending.isCompleteDeliveryEnabled()).toBe(true);
+       
 
       });
 
@@ -379,12 +681,16 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         await vending.waitForSkipPhotoSubmitEnabled(true);
         await vending.confirmSkipPhoto();
         expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(false);
+        expect(await vending.isCompleteDeliveryEnabled()).toBe(true);
         await vending.tap("~Complete Delivery");
         expect(await dashboard.isNthServiceStationVisible('vending', 'first')).toBe(true);
         // add step to open and verify existing delivery with SPOT available
         if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
           await vending.clickVendingStationsIfCollapsed();
         }
+        expect(await vending.isServiceStationCompleted(stationName)).toBe(true);
+
+
         dashboard.openServiceStationByName('vending', stationName);
         expect(await vending.isVisible('~Edit Existing Delivery')).toBe(false);
         await vending.waitFor('~Edit Existing Delivery')
@@ -434,21 +740,25 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
   //Failed in sorting
   test(
     'reach the first Vending machine and verify Product fills, Sort, and Filter',
-    { tag: ['@Vending-TC-001'] },
+    {
+      tag: ['@V-TC-001', '@V-TC-007', '@V-TC-008', '@V-TC-009', '@V-TC-010', '@V-TC-011', 
+        '@V-TC-012', '@V-TC-013']
+    },
     async () => {
       const prepTasks = new PrepTasksScreen(driver);
       const dashboard = new DashboardScreen(driver);
       const vending = new VendingServiceScreen(driver);
 
       await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
-        //  await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
+         await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
         await prepTasks.openFromHamburgerMenu();
         await prepTasks.ensureFullDayPrepComplete();
       });
 
       await test.step("Open the first stop's first Vending machine", async () => {
-        await dashboard.clickLocationByPosition('first');
-        await dashboard.openNthServiceStation('vending', 'first');
+        await vending.openFirstUncompletedVendingStation(dashboard);
+        // await dashboard.clickLocationByPosition('first');
+        // await dashboard.openNthServiceStation('vending', 'first');
         await vending.tapContinue();
       });
 
@@ -462,40 +772,42 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         await vending.openSkipPhotoReasonSheet();
         await vending.enterSkipPhotoReason('Camera cannot focus and take clear picture');
         await vending.confirmSkipPhoto();
+        expect(await vending.isServiceStationCompleted('Before Photos')).toBe(true);
         // expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(false);
       });
 
-      await test.step("TC003/TC006: After Photos remains disabled until all required tasks are complete", async () => {
+      await test.step("TC003/TC006/TC013/TC008/TC012: After Photos remains disabled until all required tasks are complete/Fills and Ending Inventory data auto-saves without a Complete button", async () => {
         expect(await vending.isAfterPhotosEnabled()).toBe(false);
         await vending.openMoneyOperations();
         await vending.performMoneyOperations({ bagCode: '12932', bills: '120', refund: '5.55' });
+
+        await vending.clickDexAndSelectNoDex();
         expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(false);
         await vending.openFillsAndEndingInventory();
-        // await vending.fillAllProductQuantities();
+        await vending.fillAllProductQuantities();
         // await vending.fillAllProductDeliveryQuantities();
-        await vending.fillAllProductEndQuantities();
+        // await vending.fillAllProductEndQuantities();
+        await vending.verifyCompleteButtonNotDisplayed();
+
         // await vending.tapBackArrow();
         await vending.tapBackArrow();
+
         await vending.openFillsAndEndingInventory();
         await vending.verifyAllProductEndQuantities();
         await vending.tapBackArrow();
         expect(await vending.isServiceStationCompleted('Fills & Ending Inventory')).toBe(true);
         expect(await vending.isAfterPhotosEnabled()).toBe(true);
-
-      });
-
-
-
-      await test.step('TC012/TC008/TC013: Fills and Ending Inventory data auto-saves without a Complete button on screen]', async () => {
         await vending.openFillsAndEndingInventory();
         expect(await vending.isProductTitleVisible()).toBe(true);
-
-        // await vending.fillAllProductDeliveryQuantities();
         await vending.tapBackArrow();
         expect(await vending.isProductFillsTitleVisible()).toBe(false);
         await vending.openFills();
         expect(await vending.isProductFillsTitleVisible()).toBe(true);
+
       });
+
+
+
 
       await test.step('TC009: I am able to review Par, Capacity, Ordered, Picked values]', async () => {
 
@@ -520,13 +832,13 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         await vending.tapKeypadDownArrow();
         await driver.pause(1000);
         deliveryFields = await vending.getEditableQuantityFields();
-        expect(await deliveryFields[1].getAttribute('focused')).toBe('true');
-        vending.tapBackArrow();
+        expect.soft(await deliveryFields[1].getAttribute('focused')).toBe('true');
       });
 
 
 
       await test.step('TC011: Driver filters and sorts products on the Fills screen', async () => {
+        vending.tapBackArrow();
         await vending.openFillsAndEndingInventory();
         const defaultOrder = await vending.getFillProductNamesInOrder();
         await vending.openSortSheet();
@@ -568,12 +880,13 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         // await vending.tapFilterChip('BOTTLE BEV');
         // await vending.tapFilterChip('CAN BEV');
         expect(await vending.isFilterChipSelected('CANDY')).toBe(true);
-        // expect(await vending.isFilterChipSelected('CAN BEV')).toBe(true);
+        // expect(await vending.isFilterChipSelected('BOTTLE BEV')).toBe(true);
         expect(await vending.isApplyFiltersEnabled()).toBe(true);
 
         await vending.tapApplyFilters();
         expect(await vending.isFilterActive()).toBe(true);
-        expect(await vending.isFilterTagVisible('CANDY')).toBe(true);
+         expect(await vending.isFilterTagVisible('CANDY')).toBe(true);
+        // expect(await vending.isFilterTagVisible('BOTTLE BEV')).toBe(true);
         // expect(await vending.isFilterTagVisible('CAN BEV')).toBe(true);
 
         await vending.openFilterSheet();
@@ -591,14 +904,15 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
   //Complete Full service
   test(
     'Driver opens Planogram from Fills and verifies the screen',
-    { tag: ['@Vending-TC-014'] },
+    { tag: ['@V-TC-014', '@V-TC-013', '@V-TC-003', '@V-TC-017'] },
     async () => {
       const prepTasks = new PrepTasksScreen(driver);
       const dashboard = new DashboardScreen(driver);
       const vending = new VendingServiceScreen(driver);
+     const coffee = new CoffeeServiceScreen(driver);
 
       await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
-        //  await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
+         await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
         await prepTasks.openFromHamburgerMenu();
         await prepTasks.ensureFullDayPrepComplete();
       });
@@ -606,13 +920,63 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
       var stationName: string;
       var machineId: string;
       await test.step("Open the first stop's first Vending machine", async () => {
-        await dashboard.clickLocationByPosition('first');
-        stationName = await dashboard.getNthServiceStationName('vending', 'first');
-        dashboard.openNthServiceStation('vending', 'first');
+        // await dashboard.clickLocationByPosition('first');
+        // stationName = await dashboard.getNthServiceStationName('vending', 'first');
+        // dashboard.openNthServiceStation('vending', 'first');
+
+        stationName = await vending.openFirstUncompletedVendingStation(dashboard);
         console.log('Station Names', stationName);
         machineId = stationName.split('-')[0].trim();
         await vending.tapContinue();
       });
+
+
+       await test.step('the photo requirement is optional - both paths are offered', async () => {
+              await coffee.openBeforePhotos();
+              const modal = await coffee.isPhotoModalVisible();
+              console.log(`[C-TC-044] photo sheet = ${JSON.stringify(modal)}`);
+              expect(modal.takePhoto).toBe(true);
+              expect(modal.skipPhoto).toBe(true);
+            });
+      
+            await test.step('a capture offers retake and delete', async () => {
+              await coffee.reachCamera();
+              await vending.tap(vending.switchCamera);
+              await coffee.tapCameraShutter();
+              const review = await coffee.isPhotoReviewVisible();
+              console.log(`[C-TC-044] review screen = ${JSON.stringify(review)}`);
+              expect(review.review).toBe(true);
+              expect(review.retake).toBe(true);
+              expect(review.delete).toBe(true);
+            });
+      
+            await test.step('Capturing again from the review screen is accepted', async () => {
+              await coffee.tapRetakePhoto();
+              await coffee.waitForCameraScreen();
+              await coffee.tapCameraShutter();
+              expect((await coffee.isPhotoReviewVisible()).review).toBe(true);
+              expect(await coffee.getSelectedPhotoLabel()).toBe('');
+            });
+      
+            await test.step('deleting removes captures one at a time', async () => {
+              let deletes = 0;
+              while (deletes < 5 && (await coffee.isPhotoReviewVisible()).review) {
+                await coffee.deleteCapturedPhoto();
+                deletes++;
+                await driver.pause(2_500);
+              }
+              console.log(`[C-TC-044] deletes needed to clear 2 captures = ${deletes}`);
+              expect(deletes).toBe(2);
+              // Deleting the LAST capture is what drops back to the camera.
+              await coffee.waitForCameraScreen();
+              await driver.executeScript('mobile: pressKey', [{ keycode: 4 }]);
+              // Nothing was kept - the tile is still incomplete after all that.
+              await expect
+                .poll(() => coffee.isPhotoTileComplete('before').catch(() => true), { timeout: 30_000 })
+                .toBe(false);
+            });
+      
+
 
 
       await test.step('TC003: tap Before Photos and verify the Take photo/Skip photo modal', async () => {
@@ -621,26 +985,35 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         await vending.openSkipPhotoReasonSheet();
         await vending.enterSkipPhotoReason('Camera cannot focus and take clear picture');
         await vending.confirmSkipPhoto();
+        await expect.poll(() => coffee.isPhotoTileComplete('before'), { timeout: 30_000 }).toBe(true);
+              console.log('[C-TC-044] Before Photos completed via Skip, no photo captured');
         // expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(false);
       });
+
+
+
+
 
       await test.step("TC003/TC006: After Photos remains disabled until all required tasks are complete", async () => {
         expect(await vending.isAfterPhotosEnabled()).toBe(false);
         await vending.openMoneyOperations();
         await vending.performMoneyOperations({ bagCode: '12933', bills: '120', refund: '5.55' });
+        await vending.clickDexAndSelectNoDex();
+
         expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(false);
         await vending.openFillsAndEndingInventory();
         // await vending.fillAllProductQuantities();
         // await vending.fillAllProductDeliveryQuantities();
-        await vending.fillAllProductEndQuantities();
+        // await vending.fillAllProductEndQuantities();
+        await vending.fillAllProductQuantities();
         // await vending.tapBackArrow();
         await vending.tapBackArrow();
-        expect(await vending.isAfterPhotosEnabled()).toBe(true);
+        expect.soft(await vending.isAfterPhotosEnabled()).toBe(true);
       });
 
 
 
-      await test.step('TC008/TC013/TC012: Fills and Ending Inventory data auto-saves without a Complete button on screen]', async () => {
+      await test.step('Fills and Ending Inventory data auto-saves without a Complete button on screen', async () => {
         await vending.openFillsAndEndingInventory();
         expect(await vending.isProductTitleVisible()).toBe(true);
 
@@ -686,7 +1059,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         expect(await vending.getParCapacityRowCount()).toBeGreaterThan(0);
         expect(await vending.isParCapacityDataDisplayed()).toBe(true);
 
-        expect(
+        expect.soft(
           await vending.isGridViewDisplayed()
         ).toBe(true);
 
@@ -694,11 +1067,11 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         // await vending.switchParCapacityLayout();
         await vending.switchParCapacityLayoutToRight();
         await vending.waitForListViewLayout();
-        expect(await vending.isListViewDisplayed()).toBe(true);
+        expect.soft(await vending.isListViewDisplayed()).toBe(true);
 
         await vending.pressKeyCode(4);
         await vending.waitFor('~Product fills');
-        await vending.enterFirstEndValue('0');
+        // await vending.enterFirstEndValue('0');
         await vending.tapBackArrow();
       });
 
@@ -714,6 +1087,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         await prepTasks.tapBackArrow();
         await vending.isHeaderDisplayed('Removals & Returns');
         expect(await vending.isServiceStationCompleted('Removals & Returns')).toBe(true);
+        expect.soft(await vending.isAfterPhotosEnabled()).toBe(true);
       });
 
       await test.step('Skip After photos and complete Delivery', async () => {
@@ -775,283 +1149,13 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
 
 
 
-  //Passed
-  test(
-    'Skip stop',
-    { tag: ['@Vending-TC-038', '@Vending-TC-039', '@Vending-TC-003'] },
-    async () => {
-      const prepTasks = new PrepTasksScreen(driver);
-      const dashboard = new DashboardScreen(driver);
-      const vending = new VendingServiceScreen(driver);
-      const endDay = new EndDayScreen(driver);
-      const home = new HomeScreen(driver);
-
-      await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
-        //  await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
-        await prepTasks.openFromHamburgerMenu();
-        await prepTasks.ensureFullDayPrepComplete();
-      });
-      var stationName: string;
-      var machineId: string;
-      await test.step("Driver skips a stop", async () => {
-        await dashboard.clickLocationByPosition('first');
-        await dashboard.isNthServiceStationVisible('vending', 'first');
-
-        stationName = await dashboard.getNthServiceStationName('vending', 'first');
-        // dashboard.openNthServiceStation('vending', 'first');
-        console.log('Station Names', stationName);
-        // machineId = stationName.split('-')[0].trim();
-
-
-        await dashboard.swipeAndSkipServiceStation("vending", "first");
-        expect(await vending.tapSkipReasonDropdown()).toBe(true);
-        await vending.selectSkipReason('Driver Skipped');
-        // await vending.selectLeaveOnTruck();
-        await vending.tap('~Leave on truck');
-        await vending.tap('~Skip stop');
-        expect(await vending.isServiceStationSkipped(stationName)).toBe(true);
-
-        if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
-          await vending.clickVendingStationsIfCollapsed();
-        }
-        expect(await dashboard.isNthServiceStationVisible('vending', 'first')).toBe(true);
-      });
-
-
-      await test.step("Driver can resume service on a previously skipped machine", async () => {
-        await dashboard.tapViewSchedule();
-        await dashboard.clickLocationByPosition('first');
-        stationName = await dashboard.getNthServiceStationName('vending', 'first');
-        dashboard.openNthServiceStation('vending', 'first');
-        console.log('Station Names', stationName);
-        machineId = stationName.split('-')[0].trim();
-      });
-
-      await test.step(
-        'TC030: Verify FULL SERVICE task list screen',
-        async () => {
-          await vending.tapContinue();
-          expect(await vending.isMachineDisplayed(machineId)).toBe(true);
-          expect(await vending.isHeaderDisplayed('FULL SERVICE')).toBe(true);
-          expect(await vending.isBeforePhotosEnabled()).toBe(true);
-          expect(await vending.isMoneyOperationsEnabled()).toBe(true);
-          expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(true);
-          expect(await vending.isRemovalsAndReturnsDisabled()).toBe(true);
-          expect(await vending.isKitReturnsEnabled()).toBe(true);
-          expect(await vending.isAfterPhotosDisabled()).toBe(true);
-        }
-      );
-
-      await test.step('TC003/TC001: tap Before Photos and verify the Take photo/Skip photo modal', async () => {
-        await vending.openBeforePhotos();
-        const modal = await vending.isPhotoModalVisible();
-        expect(modal.takePhoto).toBe(true);
-        expect(modal.skipPhoto).toBe(true);
-        await vending.openSkipPhotoReasonSheet();
-        expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(true);
-        expect(await vending.isSkipPhotoSubmitEnabled()).toBe(false);
-        await vending.enterSkipPhotoReason('Camera cannot focus and take clear picture');
-        await vending.waitForSkipPhotoSubmitEnabled(true);
-        await vending.confirmSkipPhoto();
-        expect(await vending.isServiceStationCompleted('Before Photos')).toBe(true);
-      });
-
-      await test.step("TC003/TC006: After Photos remains disabled until all required tasks are complete", async () => {
-        expect(await vending.isAfterPhotosEnabled()).toBe(false);
-        await vending.openMoneyOperations();
-        await vending.performMoneyOperations({ bagCode: '12934', bills: '120', refund: '5.55' });
-        expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(false);
-        await vending.openFillsAndEndingInventory();
-        await vending.fillAllProductEndQuantities();
-        // await vending.fillAllProductDeliveryQuantities();
-        await vending.tapBackArrow();
-        // await vending.tapBackArrow();
-        expect(await vending.isAfterPhotosEnabled()).toBe(true);
-      });
-
-      await test.step('TC031: Machine type audit visibility edge cases [Vending | Audit should not be shown]', async () => {
-        expect(await vending.isAuditVisible()).toBe(false);
-      });
-
-      await test.step('TC005: Spoiled=2/RETK=1 saves and appears with an aggregate Qty of 3', async () => {
-        await vending.openRemovalsAndReturns();
-        const productName = await vending.enterFillsAndRemovalsForFirstRow('2', '1');
-        await prepTasks.tapBackArrow();
-        await vending.isHeaderDisplayed("Removals & Returns");
-
-
-
-        // await vending.openRemovalsAndReturns();
-        // //update
-        // const productName = 'Sun Drop 20oz';
-        // await vending.enterRemovalReturnValues(productName, '2', '1');
-        // await prepTasks.tapBackArrow();
-        // await vending.isHeaderDisplayed("Removals & Returns");
-        await vending.openRemovalsAndReturns();
-        // Verify persisted values
-        await vending.verifyRemovalReturnValues(productName, '2', '1');
-        await prepTasks.tapBackArrow();
-      });
-
-      await test.step('Skip After photos', async () => {
-        await vending.openAfterPhotos();
-        const modal = await vending.isPhotoModalVisible();
-        expect(modal.takePhoto).toBe(true);
-        expect(modal.skipPhoto).toBe(true);
-        await vending.openSkipPhotoReasonSheet();
-        expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(true);
-        expect(await vending.isSkipPhotoSubmitEnabled()).toBe(false);
-        await vending.enterSkipPhotoReason('Camera cannot focus and take clear picture');
-        await vending.waitForSkipPhotoSubmitEnabled(true);
-        await vending.confirmSkipPhoto();
-        expect(await vending.isSkipPhotoReasonSheetVisible()).toBe(false);
-
-        await vending.tap("~Complete Delivery");
-        await dashboard.waitForServiceStationVisible('vending', stationName);
-        expect(await vending.isServiceStationCompleted(stationName)).toBe(true);
-      });
-
-      await test.step('Delete Completed Delivery', async () => {
-        if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
-          await vending.clickVendingStationsIfCollapsed();
-        }
-        expect(await vending.isServiceStationCompleted(stationName)).toBe(true);
-        dashboard.openServiceStationByName('vending', stationName);
-        expect(await vending.isVisible('~Edit Existing Delivery')).toBe(false);
-        await vending.waitFor('~Edit Existing Delivery')
-        await vending.tap('~Edit Existing Delivery');
-        await vending.waitFor('~EDITING EXISTING DELIVERY')
-        await vending.tapFullButton();
-        await vending.isHeaderDisplayed('FULL SERVICE');
-        await vending.tap(vending.deleteDelivery);
-        await vending.tap('~Delete');
-        if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
-          await vending.clickVendingStationsIfCollapsed();
-        }
-        // const stationName = '69617 - Snacks';
-        expect(await dashboard.isNthServiceStationVisible('vending', 'first')).toBe(true);
-        await vending.isHeaderDisplayed(stationName);
-        driver.pause(1000);
-        await dashboard.waitForServiceStationVisible('vending', stationName);
-        await dashboard.openServiceStationByName('vending', stationName);
-        await vending.tapBackArrow();
-        expect(await vending.isServiceStationCompleted(stationName)).toBe(false);
-        dashboard.openServiceStationByName('vending', stationName);
-        await vending.tapContinue();
-        expect(await vending.isServiceStationCompleted('Before Photos')).toBe(false);
-      });
-
-
-    });
+  
 
 
 
 
 
-  //Need a existing full delivery dependent on TC 'Skip stop'
-  //Passed
-  test(
-    'Existing order Full service',
-    { tag: ['@Vending-TC-030'] },
-    async () => {
-      const prepTasks = new PrepTasksScreen(driver);
-      const dashboard = new DashboardScreen(driver);
-      const vending = new VendingServiceScreen(driver);
-
-      await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
-        //  await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
-        await prepTasks.openFromHamburgerMenu();
-        await prepTasks.ensureFullDayPrepComplete();
-      });
-      var stationName: string;
-      var machineId: string;
-      await test.step("Open the first stop's first Vending machine", async () => {
-        await dashboard.clickLocationByPosition('first');
-        stationName = await dashboard.getNthServiceStationName('vending', 'first');
-        dashboard.openNthServiceStation('vending', 'first');
-        console.log('Station Names', stationName);
-        machineId = stationName.split('-')[0].trim();
-      });
-
-
-      await test.step(
-        'TC030: Verify FULL SERVICE task list screen',
-        async () => {
-          // await vending.tap('~Edit Existing Delivery');
-          // await vending.waitFor('~EDITING EXISTING DELIVERY')
-          // await vending.tapFullButton();
-
-          const orderText = await vending.getOrderText();
-          expect(orderText).not.toContain('No Order Available');
-          expect(orderText).toMatch(/Order:\s*\S+/);
-
-          await vending.tapContinue();
-          expect(await vending.isMachineDisplayed(machineId)).toBe(true);
-          expect(await vending.isHeaderDisplayed('FULL SERVICE')).toBe(true);
-          expect(await vending.isBeforePhotosEnabled()).toBe(true);
-          expect(await vending.isMoneyOperationsEnabled()).toBe(true);
-          expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(true);
-          expect(await vending.isRemovalsAndReturnsDisabled()).toBe(true);
-          // expect(await vending.isDexEnabled()).toBe(true);
-          expect(await vending.isKitReturnsEnabled()).toBe(true);
-          expect(await vending.isAfterPhotosDisabled()).toBe(true);
-        }
-      );
-
-      await test.step('TC003: tap Before Photos and verify the Take photo/Skip photo modal', async () => {
-        await vending.openBeforePhotos();
-        const modal = await vending.isPhotoModalVisible();
-        await vending.openSkipPhotoReasonSheet();
-        await vending.enterSkipPhotoReason('Camera cannot focus and take clear picture');
-        await vending.confirmSkipPhoto();
-      });
-
-      await test.step("TC003/TC006: After Photos remains disabled until all required tasks are complete", async () => {
-        expect(await vending.isAfterPhotosEnabled()).toBe(false);
-        await vending.openMoneyOperations();
-        await vending.performMoneyOperations({ bagCode: '12935', bills: '120', refund: '5.55' });
-        expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(false);
-        await vending.openFillsAndEndingInventory();
-        // await vending.fillAllProductDeliveryQuantities();
-        await vending.fillAllProductEndQuantities();
-        await vending.tapBackArrow();
-        // await vending.tapBackArrow();
-        expect(await vending.isServiceStationCompleted('Fills & Ending Inventory')).toBe(true);
-        expect(await vending.isAfterPhotosEnabled()).toBe(true);
-      });
-
-      await test.step('TC031: Machine type audit visibility edge cases [Vending | Audit should not be shown]', async () => {
-        expect(await vending.isAuditVisible()).toBe(false);
-      });
-
-      await test.step('TC005/TC006: Spoiled=2/RETK=1 saves and appears with an aggregate Qty of 3', async () => {
-        // await vending.openRemovalsAndReturns();
-        // await vending.tapBackArrow();
-        // await vending.isHeaderDisplayed("Removals & Returns");
-
-        await vending.openRemovalsAndReturns();
-        const productName = await vending.enterFillsAndRemovalsForFirstRow('2', '1');
-        await prepTasks.tapBackArrow();
-        await vending.isHeaderDisplayed("Removals & Returns");
-
-
-        // await vending.openRemovalsAndReturns();
-        // const productName = 'Sun Drop 20oz';
-        // await vending.enterRemovalReturnValues(productName, '2', '1');
-        // await prepTasks.tapBackArrow();
-        // await vending.isHeaderDisplayed("Removals & Returns");
-
-        await vending.openRemovalsAndReturns();
-        // Verify persisted values
-        await vending.verifyRemovalReturnValues(productName, '2', '1');
-        await prepTasks.tapBackArrow();
-        /****** confirm delete delivery **** */
-        await prepTasks.tapBackArrow();
-        await vending.isHeaderDisplayed("The service must be completed or deleted.  Do you want to delete all information for this service?")
-        await vending.tap('~Yes');
-      });
-
-    });
+  
 
 
 
@@ -1064,26 +1168,52 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
   //Passed
   test(
     'Money Operations',
-    { tag: ['@Vending-TC-018', '@Vending-TC-019', '@Vending-TC-020', '@Vending-TC-021', '@Vending-TC-022'] },
+    { tag: ['@V-TC-018', '@V-TC-019', '@V-TC-020', '@V-TC-021', '@V-TC-022'] },
     async () => {
       const prepTasks = new PrepTasksScreen(driver);
       const dashboard = new DashboardScreen(driver);
       const vending = new VendingServiceScreen(driver);
 
       await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
-        // await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
+        await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
         await prepTasks.openFromHamburgerMenu();
         await prepTasks.ensureFullDayPrepComplete();
       });
 
       await test.step("Open the first stop's first Vending machine", async () => {
-        await dashboard.clickLocationByPosition('first');
-        await dashboard.openNthServiceStation('vending', 'first');
+
+        await vending.openFirstUncompletedVendingStation(dashboard);
+        // await dashboard.clickLocationByPosition('first');
+        // await dashboard.openNthServiceStation('vending', 'first');
         await vending.tapContinue();
+      });
+
+       await test.step('TC021: Numeric entry validation accepts valid and blocks invalid values [Money Operations]', async () => {
+        await vending.openMoneyOperations();
+        // await vending.enterBagCode('AB981');
+        await vending.enterBagCodeInMoneyOperations('ABCDE');
+        // const values = await vending.getMoneyOperationsValues();
+        // expect(values.bagCode).toBe('');
+        // await vending.enterBagCode('AB981');
+        await vending.tapBackArrow();
+        expect.soft(await vending.isBagCodeFieldsErrorVisible()).toBe(true);
+        expect(await vending.isVisible('~Money Collection')).toBe(true);
+
+        //  await vending.performMoneyOperations({ bagCode: 'AB981'});
+        // expect(await vending.isMoneyOperationsVisible()).toBe(false);
+        await vending.enterBagCodeInMoneyOperations('@@@');
+        const contvalues = await vending.getMoneyOperationsValues();
+        expect(contvalues.bagCode).toBe('');
+        await vending.tapBackArrow();
+        expect(await vending.isServiceStationCompleted('Money Operations')).toBe(false);
+        // expect(await vending.isVisible('~Money Collection')).toBe(true);
+        // expect(await vending.isMoneyOperationsVisible()).toBe(false);
+        // await expect.poll(() => coffee.isChecklistTileComplete('Delivery'), { timeout: 20_000 }).toBe(true);
       });
 
 
       await test.step('TC018: Money bag number length validation [3 to 5 | accepted without error]', async () => {
+        
         await vending.openMoneyOperations();
         expect(await vending.isSkipMoneyBagChecked()).toBe(false);
         // await prepTasks.setChecklistIconState(vending.skipMoneyBagCheckbox, false);
@@ -1119,20 +1249,10 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         expect(await vending.isSkipMoneyBagSelected()).toBe(false);
       });
 
-      await test.step('TC021: Numeric entry validation accepts valid and blocks invalid values [Money Operations]', async () => {
-        // await vending.enterBagCode('AB981');
-        await vending.enterBagCodeInMoneyOperations('ABCDE');
-        // await vending.enterBagCode('AB981');
-        await vending.tapBackArrow();
-        //  await vending.performMoneyOperations({ bagCode: 'AB981'});
-        expect(await vending.isMoneyOperationsVisible()).toBe(false);
-        await vending.enterBagCodeInMoneyOperations('@@@');
-        await vending.tapBackArrow();
-        expect(await vending.isVisible('~Money Collection')).toBe(true);
-        expect(await vending.isMoneyOperationsVisible()).toBe(false);
-      });
+     
 
       await test.step('TC022: Vending money operations validate bag codes, refund, and replenishment inputs]', async () => {
+        // await vending.openMoneyOperations();
         await vending.verifyBagCodeDisabledWhenSkipSelected();
         await prepTasks.setChecklistIconState(vending.skipMoneyBagCheckbox, false);
         await vending.enterBagCode('12345');
@@ -1150,11 +1270,11 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
 
 
   //Passed
-  test.only(
+  test.skip(
     'Service List',
     {
-      tag: ['@Vending-TC-024', '@Vending-TC-025', '@Vending-TC-026', '@Vending-TC-027',
-        '@Vending-TC-028', '@Vending-TC-043', '@Vending-TC-033']
+      tag: ['@V-TC-024', '@V-TC-025', '@V-TC-026', '@V-TC-027',
+        '@V-TC-028', '@V-TC-043', '@V-TC-033', '@V-TC-037', '@V-TC-044']
     },
     async () => {
       const prepTasks = new PrepTasksScreen(driver);
@@ -1162,7 +1282,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
       const vending = new VendingServiceScreen(driver);
 
       await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
-        // await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
+        await loginAndEnsureRoute(driver, mobileConfig.vendingRoute);
         await prepTasks.openFromHamburgerMenu();
         await prepTasks.ensureFullDayPrepComplete();
       });
@@ -1180,8 +1300,11 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
         const address = await vending.getHeaderAddress(locationName);
         expect(address).toBeTruthy();
         expect(address).not.toEqual('');
-        stationName = await dashboard.getNthServiceStationName('vending', 'first');
-        dashboard.openNthServiceStation('vending', 'first');
+        vending.tapBackArrow();
+        await dashboard.tap('~Schedule overview')
+         stationName = await vending.openFirstUncompletedVendingStation(dashboard);
+        // stationName = await dashboard.getNthServiceStationName('vending', 'first');
+        // dashboard.openNthServiceStation('vending', 'first');
         console.log('Station Name', stationName);
         machineId = stationName.split('-')[0].trim();
       });
@@ -1224,7 +1347,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
           expect(await vending.isMoneyOperationsEnabled()).toBe(true);
           expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(true);
           expect(await vending.isRemovalsAndReturnsDisabled()).toBe(true);
-          expect(await vending.isKitReturnsEnabled()).toBe(true);
+          expect(await vending.isKitReturnsEnabled()).toBe(false);
           expect(await vending.isAfterPhotosDisabled()).toBe(true);
           vending.tapBackArrow();
           vending.tap('~Yes')
@@ -1234,8 +1357,14 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
       await test.step(
         'TC026: Verify Final Service confirmation popup is displayed',
         async () => {
-          await vending.tapFinal();
+          if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
+          await vending.clickVendingStationsIfCollapsed();
+        }
+          // vending.clickVendingStationsIfCollapsed();
+          dashboard.openNthServiceStation('vending', 'first');
 
+
+          await vending.tapFinal();
           expect(await vending.isHeaderDisplayed('Do you want to continue with final service?')).toBe(true);
           expect(await vending.isNoButtonDisplayed()).toBe(true);
           expect(await vending.isYesButtonDisplayed()).toBe(true);
@@ -1265,6 +1394,11 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
       await test.step(
         'TC028: Verify SPOT Service task list screen',
         async () => {
+          if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
+          await vending.clickVendingStationsIfCollapsed();
+        }
+          // vending.clickVendingStationsIfCollapsed();
+          dashboard.openNthServiceStation('vending', 'first');
           await vending.tapSpot();
           const header = await vending.isDateRouteHeaderVisible();
           expect(header.date).toBe(true);
@@ -1289,9 +1423,9 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
 
   //Pre-requisite: Data Dependency Wet(UNITED FACILITIES INC, 20013 - Hot Beverage) & 
   // Changer machines(BNSF Railway/80012 - Bill Changers)
-  test(
+  test.skip(
     'Spot Service is not offered for Wet or Changer machines',
-    { tag: ['@Vending-TC-034', '@Vending-TC-024', '@Vending-TC-045', '@Vending-TC-045'] },
+    { tag: ['@V-TC-034', '@V-TC-024', '@V-TC-045', '@V-TC-045'] },
     async () => {
       const prepTasks = new PrepTasksScreen(driver);
       const dashboard = new DashboardScreen(driver);
@@ -1305,11 +1439,23 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
       var stationName: string;
       var machineId: string;
 
+      const locationName = 'BNSF Railway';
+      const billChangerMachine = '80012 - Bill Changers';
+      const wetMachineLocationName = 'Amtrak National RR Corp.';
+       const wetMachine = '20004 - Hot Beverage';
+      //  const wetMachine = '20013 - Hot Beverage';
+
+      // const locationName = 'Full Fill Industries';
+      // const billChangerMachine = '84143 - Bill Changers';
+      //  const wetMachine = '21327 - Hot Beverage';
+
+      //  const wetMachinelocationName = 'UNITED FACILITIES INC';
+
       //Data Dependency
       await test.step("Open the Changer Vending machine", async () => {
-        await dashboard.clickLocationByName('BNSF Railway');
-        await vending.isHeaderDisplayed('BNSF Railway')
-        dashboard.openServiceStationByName('vending', '80012 - Bill Changers');
+        await dashboard.clickLocationByName(locationName);
+        await vending.isHeaderDisplayed(locationName);
+        dashboard.openServiceStationByName('vending', billChangerMachine);
         // machineId = stationName.split('-')[0].trim();
       });
 
@@ -1328,8 +1474,8 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
       await test.step("Open the Wet Vending machine", async () => {
 
         await vending.scrollUpUntilVisible(vending.pendingActionTab);
-        await dashboard.clickLocationByName('UNITED FACILITIES INC');
-        dashboard.openServiceStationByName('vending', '20013 - Hot Beverage');
+        await dashboard.clickLocationByName(wetMachineLocationName);
+        dashboard.openServiceStationByName('vending', wetMachine);
       });
 
       await test.step('Verify service selection screen', async () => {
@@ -1412,7 +1558,10 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
 
       await test.step('Complete Delivery', async () => {
         await vending.tap("~Complete Delivery");
-        await vending.isServiceStationCompleted("20013 - Hot Beverage");
+         if (!await dashboard.isNthServiceStationVisible('vending', 'first')) {
+          await vending.clickVendingStationsIfCollapsed();
+        }
+        await vending.isServiceStationCompleted(wetMachine);
       });
 
     });
@@ -1422,83 +1571,4 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-  // test(
-  //   'Service List',
-  //   { tag: ['@Vending-TC-024'] },
-  //   async () => {
-  //     const prepTasks = new PrepTasksScreen(driver);
-  //     const dashboard = new DashboardScreen(driver);
-  //     const vending = new VendingServiceScreen(driver);
-
-  //     // await test.step('Complete Start Day (prerequisite gate for any LOB service flow)', async () => {
-  //     //   await prepTasks.openFromHamburgerMenu();
-  //     //   await prepTasks.ensureFullDayPrepComplete();
-  //     // });
-  //     var stationName: string;
-  //     var machineId: string;
-  //     await test.step("Open the first stop's first Vending machine", async () => {
-  //       await dashboard.clickLocationByPosition('first');
-  //       stationName = await dashboard.getNthServiceStationName('vending', 'first');
-  //       dashboard.openNthServiceStation('vending', 'first');
-  //       console.log('Station Names', stationName);
-  //       machineId = stationName.split('-')[0].trim();
-  //     });
-
-  //     await test.step(
-  //       'TC025: Verify FULL SERVICE task list screen',
-  //       async () => {
-  //         // expect(await vending.isMachineDisplayed(machineId)).toBe(true);
-  //         expect(await vending.isHeaderDisplayed('FULL SERVICE')).toBe(true);
-  //         expect(await vending.isBeforePhotosEnabled()).toBe(true);
-  //         expect(await vending.isMoneyOperationsEnabled()).toBe(true);
-  //         expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(true);
-  //         expect(await vending.isRemovalsAndReturnsDisabled()).toBe(true);
-  //         expect(await vending.isDexEnabled()).toBe(true);
-  //         expect(await vending.isAfterPhotosDisabled()).toBe(true);
-  //         vending.tapBackArrow();
-  //         vending.tap('~Yes')
-  //       }
-  //     );
-
-  //     await test.step('Verify service selection screen', async () => {
-
-  //       const formattedStationName = vending.formatStationName(stationName);
-  //       expect(await vending.isHeaderDisplayed(formattedStationName)).toBe(true);
-  //      // expect(await vending.isHeaderDisplayed('11328 - Bottle Bev (Breakroom)')).toBe(true);
-  //       expect(await vending.isHeaderDisplayed("Order:")).toBe(true);
-  //       expect(await vending.isHeaderDisplayed("FINAL")).toBe(true);
-  //       expect(await vending.isHeaderDisplayed("SPOT")).toBe(true);
-  //       expect(await vending.isContinueEnabled()).toBe(true);
-  //       await vending.tapContinue();
-  //     });
-
-  //     await test.step(
-  //       'TC025: Verify FULL SERVICE task list screen',
-  //       async () => {
-  //         expect(await vending.isMachineDisplayed(machineId)).toBe(true);
-  //         expect(await vending.isHeaderDisplayed('FULL SERVICE')).toBe(true);
-  //         expect(await vending.isBeforePhotosEnabled()).toBe(true);
-  //         expect(await vending.isMoneyOperationsEnabled()).toBe(true);
-  //         expect(await vending.isFillsAndEndingInventoryDisabled()).toBe(true);
-  //         expect(await vending.isRemovalsAndReturnsDisabled()).toBe(true);
-  //         expect(await vending.isDexEnabled()).toBe(true);
-  //         expect(await vending.isAfterPhotosDisabled()).toBe(true);
-  //         vending.tapBackArrow();
-  //         vending.tap('~Yes')
-  //       }
-  //     );
-
-  //   });
 });

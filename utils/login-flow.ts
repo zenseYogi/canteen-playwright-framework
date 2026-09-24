@@ -85,7 +85,7 @@ export async function loginAndWaitForMfa(driver: Browser, loginId?: string, pass
       await handlePostAuthScreen(driver, 'route-setup');
       return;
     }
-    if (await mfaScreen.isVisible('~Select Day')) {
+    if (await mfaScreen.isSelectDaySheetVisible()) {
       await handlePostAuthScreen(driver, 'select-day');
       return;
     }
@@ -201,6 +201,72 @@ function dateForDaySelection(day: DaySelection): Date {
   return d;
 }
 
+// function parseHomeDate(text: string): Date | undefined {
+//   const value = text.trim();
+//   const abbreviated = /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(\d{1,2})\s+([A-Za-z]{3})$/i.exec(value);
+//   if (abbreviated) {
+//     const month = MONTH_NAMES.findIndex((name) => name.slice(0, 3).toLowerCase() === abbreviated[2].toLowerCase());
+//     if (month >= 0) {
+//       const date = new Date();
+//       date.setMonth(month, Number(abbreviated[1]));
+//       return date;
+//     }
+//   }
+//   const absolute = /^(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s*(\d{4})$/i.exec(value);
+//   if (absolute) {
+//     return new Date(Number(absolute[3]), MONTH_NAMES.findIndex((name) => name.toLowerCase() === absolute[1].toLowerCase()), Number(absolute[2]));
+//   }
+//   return undefined;
+// }
+
+
+
+function parseHomeDate(text: string): Date | undefined {
+  const value = text.trim();
+
+  const abbreviated =
+    /^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+(\d{1,2})\s+([A-Za-z]{3})$/i.exec(value);
+
+  if (abbreviated) {
+    const month = MONTH_NAMES.findIndex(
+      name => name.slice(0, 3).toLowerCase() === abbreviated[2].toLowerCase()
+    );
+
+    if (month >= 0) {
+      const year = new Date().getFullYear();
+
+      return new Date(
+        year,
+        month,
+        Number(abbreviated[1]),
+        0,
+        0,
+        0,
+        0
+      );
+    }
+  }
+
+  const absolute =
+    /^(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s*(\d{4})$/i.exec(value);
+
+  if (absolute) {
+    return new Date(
+      Number(absolute[3]),
+      MONTH_NAMES.findIndex(
+        name => name.toLowerCase() === absolute[1].toLowerCase()
+      ),
+      Number(absolute[2]),
+      0,
+      0,
+      0,
+      0
+    );
+  }
+
+  return undefined;
+}
+
 /**
  * Whether the app is currently sitting on the given route/day, per Home's
  * own badges (HomeScreen.getRouteBadgeText()/getCurrentDateText()) -
@@ -286,8 +352,9 @@ async function isOnRoute(
   // of a broken environment, so anything it produces must be reported as
   // "run on the app's current day", never as a clean pass - and any test
   // that genuinely asserts a specific date is expected to fail under it.
-  const expectedDateText = formatAppDate(dateForDaySelection(route.day));
-  if (dateText.trim() !== expectedDateText) {
+  const expectedDate = dateForDaySelection(route.day);
+  const actualDate = parseHomeDate(dateText);
+  if (!actualDate || actualDate.getFullYear() !== expectedDate.getFullYear() || actualDate.getMonth() !== expectedDate.getMonth() || actualDate.getDate() !== expectedDate.getDate()) {
     return false;
   }
   const currentRoute = routeNumber(routeText);
@@ -361,13 +428,14 @@ async function isOnRoute(
     // route" - so this must resolve to false, never to a bogus match.
     return (await home.getDeliveriesCount().catch(() => -1)) === 0;
   }
-  console.log(`App Date: ${appDate.toDateString()}`);
-  console.log(`Expected Date: ${expectedDate.toDateString()}`);
-  return (
-    appDate.getDate() === expectedDate.getDate() &&
-    appDate.getMonth() === expectedDate.getMonth() &&
-    appDate.getFullYear() === expectedDate.getFullYear()
-  );
+  // console.log(`App Date: ${appDate.toDateString()}`);
+  // console.log(`Expected Date: ${expectedDate.toDateString()}`);
+  // return (
+  //   appDate.getDate() === expectedDate.getDate() &&
+  //   appDate.getMonth() === expectedDate.getMonth() &&
+  //   appDate.getFullYear() === expectedDate.getFullYear()
+  return false;
+  // );
 }
 
 /**

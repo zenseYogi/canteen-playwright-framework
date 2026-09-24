@@ -42,7 +42,7 @@ export class EndDayScreen extends BaseScreen {
   private readonly noServiceReasonField = '//android.widget.EditText';
   private readonly noServiceConfirmButton = '(//*[@content-desc="No Service"])[2]';
   private readonly skipStopSheetTitle = '~Skip stop';
-  private readonly skipStopReasonField = '//android.view.View[starts-with(@content-desc,"Reason for skipping stop")]';
+  private readonly skipStopReasonField = '//android.view.View[contains(@content-desc,"Select reason")]';
   private readonly leaveOnTruckOption = '~Leave on truck';
   private readonly returnToWarehouseOption = '~Return to warehouse';
   private readonly skipStopConfirmButton = '(//*[@content-desc="Skip stop"])[2]';
@@ -159,11 +159,13 @@ export class EndDayScreen extends BaseScreen {
    * without a route-setup reset.
    */
   async resolveWithNoService(
-    reason = 'Serviced Using Client App',
+    // reason = 'Serviced Using Client App',
+    reason = 'Driver Skipped',
     disposition: 'Leave on truck' | 'Return to warehouse' = 'Return to warehouse'
   ): Promise<void> {
     await this.tapWhenSettled(this.noServiceButton);
-    await this.waitFor(this.selectOrderOptionLabel);
+    // await this.waitFor(this.selectOrderOptionLabel);
+    await this.waitFor('~Reason for No Service');
     await this.tap(this.skipStopReasonField);
     await this.tapWhenSettled(`~${reason}`);
     await this.tap(disposition === 'Leave on truck' ? this.leaveOnTruckOption : this.returnToWarehouseOption);
@@ -186,6 +188,29 @@ export class EndDayScreen extends BaseScreen {
     return this.isVisible(this.unusedKitsTitle);
   }
 
+  async isSelectRoleScreenDisplayed(): Promise<boolean> {
+    try {
+      const screen = await this.driver.$(
+        '//android.view.View[@content-desc="Select Role"]'
+      );
+      return await screen.isDisplayed();
+    } catch {
+      return false;
+    }
+  }
+
+  async selectRole(roleName: string): Promise<void> {
+    const role = await this.driver.$(`~${roleName}`);
+
+    await role.waitForDisplayed({
+        timeout: 10000,
+        timeoutMsg: `Role '${roleName}' was not displayed`
+    });
+
+    await role.click();
+}
+
+
   /** Excel TC002 - the count shown inline with the "Unused kits" title (should match the number of skipped/unused-kit stops). */
   async getUnusedKitsCount(): Promise<number> {
     const el = await this.driver.$('//android.view.View[@content-desc="Unused kits"]/following-sibling::android.view.View');
@@ -201,6 +226,17 @@ export class EndDayScreen extends BaseScreen {
   /** Excel TC003 - taps the Unused Kits screen's own Continue button, proceeding to Money Bag Review. */
   async tapContinue(): Promise<void> {
     await this.tap(this.continueButton);
+  }
+
+  async isMoneyBagReviewDisplayed(): Promise<boolean> {
+    try {
+      const heading = await this.driver.$(
+        '//android.view.View[contains(@content-desc,"Money Bag Review")]'
+      );
+      return await heading.isDisplayed();
+    } catch {
+      return false;
+    }
   }
 
   /** Excel TC004 - the Money Bag Review screen's own title, combined with its total kit count (e.g. "Money Bag Review: 3"). */
@@ -291,9 +327,18 @@ export class EndDayScreen extends BaseScreen {
     const totalText = descs.find((d) => /^Total Bags:/i.test(d)) ?? '';
     // A bag row is a bare code - not a header, not one of the summary lines.
     const headers = new Set(['MB #', 'Machine/Account', 'Time', 'Reason']);
-    const bagRows = descs.filter(
-      (d) => /^[A-Za-z0-9-]{1,12}$/.test(d) && !headers.has(d) && !/^(Continue|Done|Route)/i.test(d)
-    );
+    // const bagRows = descs.filter(
+    //   (d) => /^[A-Za-z0-9-]{1,12}$/.test(d) && !headers.has(d) && !/^(Continue|Done|Route)/i.test(d)
+    // );
+
+    const bagRows = descs.filter((d) => {
+      const lines = d
+        .split('\n')
+        .map((x) => x.trim())
+        .filter(Boolean);
+      return (lines.length >= 2 && /^[A-Za-z0-9-]{1,12}$/.test(lines[0]));
+    });
+
     return {
       totalBags: Number(/(\d+)/.exec(totalText)?.[1] ?? 0),
       hasBagIdColumn: descs.includes('MB #'),
@@ -304,6 +349,7 @@ export class EndDayScreen extends BaseScreen {
       bagRows
     };
   }
+
 
   /** ED-TC-014 - whether the post-upload confirmation popup is showing. */
   async isSyncCompletePopupVisible(): Promise<boolean> {

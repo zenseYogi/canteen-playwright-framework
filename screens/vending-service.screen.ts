@@ -1,8 +1,10 @@
 import { BaseScreen } from './base.screen';
+import { DashboardScreen } from './dashboard.screen';
 import { positionToIndex, type Position } from '../utils/position';
 import { expect } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { mobileConfig } from '@config/mobile.config';
+import { HomeScreen } from './home.screen';
 
 /**
  * Vending LOB - servicing a delivery location. Ported from vending_keywords.robot,
@@ -31,11 +33,11 @@ export class VendingServiceScreen extends BaseScreen {
   // private readonly billsField = '//android.widget.EditText[2]';
   // private readonly refundField = '//android.widget.EditText[3]';
 
-  private readonly bagCodeField = '(//android.widget.EditText[contains(@hint,"Bag code")])';
-  private readonly billsField = '//android.widget.EditText[@hint="Bills"]';
+  private readonly bagCodeField = '(//android.widget.EditText[contains(@hint,"Bag #")])';
+  private readonly billsField = '//android.widget.EditText[@hint="Bill Exchange"]';
   private readonly refundField = '//android.widget.EditText[@hint="Amounts"]';
-  private readonly disabledBagCodeField = '(//android.view.View[@hint="Bag code"])';
-  private readonly billExchangeAmount = '//android.widget.EditText[@hint="Bill Exchange Amount"]';
+  private readonly disabledBagCodeField = '(//android.view.View[@hint="Bag #"])';
+  private readonly billExchangeAmount = '//android.widget.EditText[@hint="Bill Exchange"]';
 
 
   // Excel TC250/TC251/TC253/TC254/TC256/TC259/TC260/TC264 (Vending "Money
@@ -71,8 +73,8 @@ export class VendingServiceScreen extends BaseScreen {
   //   and Money Collection stays open. This is the closest real
   //   validation behavior to TC264's own intent.
   private readonly addBagCodeIcon = '~section_header_add_cta';
-  private readonly additionalCodeField = '//android.widget.EditText[contains(@hint,"Additional code")]';
-  private readonly bagCodeFieldsError = '~All bag code fields must be filled in.';
+  private readonly additionalCodeField = '//android.widget.EditText[contains(@hint,"Additional Bag #")]';
+  private readonly bagCodeFieldsError = '~Money bag must be only numbers';
   // The Bag code field's own barcode-scanner icon - live-verified as an
   // unlabeled ImageView immediately following the field itself (no
   // content-desc of its own), same structural pattern as this file's
@@ -187,6 +189,20 @@ export class VendingServiceScreen extends BaseScreen {
     return this.isVisible(this.audit);
   }
 
+
+  async clickDexAndSelectNoDex(): Promise<void> {
+    const dexTile = await this.driver.$(
+        '//android.view.View[contains(@content-desc,"DEX")]'
+    );
+    await dexTile.click();
+
+    const noDexButton = await this.driver.$('~NO DEX');
+    await noDexButton.waitForDisplayed({ timeout: 15000 });
+    await noDexButton.waitForEnabled({ timeout: 15000 });
+    await noDexButton.click();
+}
+
+
   /**
    * Checks whether the Money Operations tile is visible on the service checklist.
    *
@@ -259,38 +275,74 @@ export class VendingServiceScreen extends BaseScreen {
   }
 
 
-  /**
+  // /**
+  //  * Reads the metrics for the first visible product card in the fills view.
+  //  *
+  //  * @returns {Promise<{ par: number; cap: number; ordered: number; picked: number }>} The collected product metrics.
+  //  */
+  // async getFirstProductInfoLabels(): Promise<{
+  //   par: number;
+  //   cap: number;
+  //   ordered: number;
+  //   picked: number;
+  // }> {
+  //   const firstCard = await this.driver.$(
+  //     '(//android.widget.ScrollView/android.view.View)[1]'
+  //   );
+
+  //   await firstCard.waitForDisplayed({ timeout: 10000 });
+
+  //   const content =
+  //     (await firstCard.getAttribute('content-desc')) ?? '';
+
+  //   const readValue = (label: string): number =>
+  //     Number(
+  //       new RegExp(`${label}\\s+(\\d+)`).exec(content)?.[1]
+  //     );
+
+  //   return {
+  //     par: readValue('Par'),
+  //     cap: readValue('Cap'),
+  //     ordered: readValue('Ordered'),
+  //     picked: readValue('Picked')
+  //   };
+  // }
+
+
+   /**
    * Reads the metrics for the first visible product card in the fills view.
    *
    * @returns {Promise<{ par: number; cap: number; ordered: number; picked: number }>} The collected product metrics.
    */
   async getFirstProductInfoLabels(): Promise<{
-    par: number;
-    cap: number;
-    ordered: number;
-    picked: number;
-  }> {
-    const firstCard = await this.driver.$(
-      '(//android.widget.ScrollView/android.view.View)[1]'
-    );
+  par: number;
+  cap: number;
+  ordered: number;
+  picked: number;
+}> {
 
-    await firstCard.waitForDisplayed({ timeout: 10000 });
+  const firstCard = await this.driver.$(
+    '(//android.view.View[.//android.widget.EditText])[1]'
+  );
 
-    const content =
-      (await firstCard.getAttribute('content-desc')) ?? '';
+  await firstCard.waitForDisplayed({ timeout: 10000 });
 
-    const readValue = (label: string): number =>
-      Number(
-        new RegExp(`${label}\\s+(\\d+)`).exec(content)?.[1]
-      );
+  const content =
+    (await firstCard.getAttribute('content-desc')) ?? '';
 
-    return {
-      par: readValue('Par'),
-      cap: readValue('Cap'),
-      ordered: readValue('Ordered'),
-      picked: readValue('Picked')
+  const readValue = (label: string): number => {
+    const match = new RegExp(`${label}\\s+(\\d+)`, 'i').exec(content);
+    return match ? Number(match[1]) : 0;
+  };
+
+  return {
+    par: readValue('Par'),
+    cap: readValue('Cap'),
+    ordered: readValue('Ordered'),
+    picked: readValue('Picked')
     };
   }
+
 
   /**
    * Taps the more-info arrow for a named product row.
@@ -310,16 +362,36 @@ export class VendingServiceScreen extends BaseScreen {
    *
    * @returns {Promise<void>} Resolves after the first card's more-info action is opened.
    */
+  // async clickFirstMoreInfoArrow(): Promise<void> {
+  //   const moreInfoArrow = await this.driver.$('//android.widget.ScrollView/android.view.View[1]//android.view.View');
+  //   await moreInfoArrow.waitForDisplayed({ timeout: 10000 });
+  //   await moreInfoArrow.click();
+  // }
+
   async clickFirstMoreInfoArrow(): Promise<void> {
-    const moreInfoArrow = await this.driver.$('//android.widget.ScrollView/android.view.View[1]//android.view.View');
-    await moreInfoArrow.waitForDisplayed({ timeout: 10000 });
-    await moreInfoArrow.click();
+    const firstProductRow = await this.driver.$(
+      '(//android.view.View[contains(@content-desc,"\n")])[1]'
+    );
+    await firstProductRow.waitForDisplayed({
+      timeout: 10000
+    });
+    const arrow = await firstProductRow.$(
+      './/android.view.View[@clickable="true"]'
+    );
+    await arrow.waitForDisplayed({
+      timeout: 5000
+    });
+    await arrow.click();
   }
+
 
   private numericKeypadDigit(d: string): string {
     return `//android.widget.Button[@content-desc="${d}"]`;
   }
-  private readonly numericKeypadDownArrow = `${this.numericKeypadDigit('6')}/following-sibling::android.widget.Button[1]`;
+  // private readonly numericKeypadDownArrow = `${this.numericKeypadDigit('6')}/following-sibling::android.widget.Button[1]`;
+  private readonly numericKeypadDownArrow =
+    '//android.widget.Button[@content-desc="6"]/parent::android.view.View/following-sibling::android.view.View[1]/android.widget.Button';
+
 
   /**
    * Taps the keypad's down-arrow control.
@@ -355,8 +427,11 @@ export class VendingServiceScreen extends BaseScreen {
    * @returns {Promise<WebdriverIO.Element[]>} The matching delivery and end quantity editor elements.
    */
   async getEditableQuantityFields() {
+    // return await this.driver.$$(
+    //   `//android.widget.EditText[@hint='Delivery' or @hint='End']`
+
     return await this.driver.$$(
-      `//android.widget.EditText[@hint='Delivery' or @hint='End']`
+      `//android.widget.EditText`
     );
   }
 
@@ -443,6 +518,8 @@ export class VendingServiceScreen extends BaseScreen {
     return orangePixelCount > 15;
   }
 
+
+  
   /**
    * Checks whether the Skip money bag checkbox is selected.
    *
@@ -715,7 +792,7 @@ export class VendingServiceScreen extends BaseScreen {
   async skipGoogleMapsSigninIfDisplayed(): Promise<void> {
     const skipLocator = '//android.widget.Button[@text="SKIP"]';
     const skipButton = await this.driver.$(skipLocator);
-    const isVisible = await skipButton.waitForDisplayed({ timeout: 5000 }).then(() => true).catch(() => false);
+    const isVisible = await skipButton.waitForDisplayed({ timeout: 30000 }).then(() => true).catch(() => false);
     if (isVisible) {
       await skipButton.click();
     }
@@ -957,39 +1034,39 @@ export class VendingServiceScreen extends BaseScreen {
   async enterFillsAndRemovalsForFirstRow(
     spoil?: string,
     retToTrk?: string
-): Promise<string> {
+  ): Promise<string> {
 
     const row = '(//android.view.View[@content-desc and android.widget.EditText])[1]';
     const rowEl = await this.driver.$(row);
     await rowEl.waitForDisplayed({ timeout: 10000 });
     const contentDesc =
-        (await rowEl.getAttribute('content-desc')) ?? '';
+      (await rowEl.getAttribute('content-desc')) ?? '';
 
     // Example:
     // "1\nDasani Wtr 20oz"
     const productName =
-        contentDesc.split('\n').slice(1).join(' ').trim();
+      contentDesc.split('\n').slice(1).join(' ').trim();
     const fields = await rowEl.$$('android.widget.EditText');
     if (spoil !== undefined) {
-        const spoiledField = fields[0];
-        await spoiledField.click();
-        const existing = (await spoiledField.getText()).trim();
-        if (existing && existing !== '-') {
-            await spoiledField.clearValue();
-        }
-        await spoiledField.setValue(spoil);
+      const spoiledField = fields[0];
+      await spoiledField.click();
+      const existing = (await spoiledField.getText()).trim();
+      if (existing && existing !== '-') {
+        await spoiledField.clearValue();
+      }
+      await spoiledField.setValue(spoil);
     }
     if (retToTrk !== undefined) {
-        const retToTrkField = fields[1];
-        await retToTrkField.click();
-        const existing = (await retToTrkField.getText()).trim();
-        if (existing && existing !== '-') {
-            await retToTrkField.clearValue();
-        }
-        await retToTrkField.setValue(retToTrk);
+      const retToTrkField = fields[1];
+      await retToTrkField.click();
+      const existing = (await retToTrkField.getText()).trim();
+      if (existing && existing !== '-') {
+        await retToTrkField.clearValue();
+      }
+      await retToTrkField.setValue(retToTrk);
     }
     return productName;
-}
+  }
 
 
 
@@ -1081,10 +1158,10 @@ export class VendingServiceScreen extends BaseScreen {
     productName: string,
     expectedSpoiled?: string,
     expectedRetk?: string
-): Promise<void> {
+  ): Promise<void> {
 
     const row =
-        `//android.view.View[contains(@content-desc,"${productName}") and android.widget.EditText]`;
+      `//android.view.View[contains(@content-desc,"${productName}") and android.widget.EditText]`;
 
     const rowEl = await this.driver.$(row);
     await rowEl.waitForDisplayed({ timeout: 10000 });
@@ -1092,31 +1169,45 @@ export class VendingServiceScreen extends BaseScreen {
     const fields = await rowEl.$$('android.widget.EditText');
 
     if (expectedSpoiled !== undefined) {
-        const spoiledField = fields[0];
+      const spoiledField = fields[0];
 
-        const actualSpoiled =
-            (await spoiledField.getAttribute('text')) ??
-            (await spoiledField.getText());
+      const actualSpoiled =
+        (await spoiledField.getAttribute('text')) ??
+        (await spoiledField.getText());
 
-        expect(
-            actualSpoiled.trim(),
-            `Spoiled value mismatch for product "${productName}"`
-        ).toBe(expectedSpoiled);
+      expect(
+        actualSpoiled.trim(),
+        `Spoiled value mismatch for product "${productName}"`
+      ).toBe(expectedSpoiled);
     }
 
     if (expectedRetk !== undefined) {
-        const retkField = fields[1];
+      const retkField = fields[1];
 
-        const actualRetk =
-            (await retkField.getAttribute('text')) ??
-            (await retkField.getText());
+      const actualRetk =
+        (await retkField.getAttribute('text')) ??
+        (await retkField.getText());
 
-        expect(
-            actualRetk.trim(),
-            `Ret To Trk value mismatch for product "${productName}"`
-        ).toBe(expectedRetk);
+      expect(
+        actualRetk.trim(),
+        `Ret To Trk value mismatch for product "${productName}"`
+      ).toBe(expectedRetk);
     }
-}
+  }
+
+
+  async verifyCompleteButtonNotDisplayed(): Promise<void> {
+    const completeButtons = await this.driver.$$(
+      '//android.widget.Button[@content-desc="Complete" or @text="Complete"]'
+    );
+    const displayedButtons = [];
+    for (const button of completeButtons) {
+      if (await button.isDisplayed()) {
+        displayedButtons.push(button);
+      }
+    }
+    expect(displayedButtons.length, 'Complete button should not be displayed').toBe(0);
+  }
 
 
   /**
@@ -1126,7 +1217,7 @@ export class VendingServiceScreen extends BaseScreen {
    */
   async tapSkipReasonDropdown(): Promise<boolean> {
     const dropdown = await this.driver.$(
-      '//android.view.View[contains(@content-desc,"Reason for skipping stop")]'
+      '//android.view.View[contains(@content-desc,"Select reason")]'
     );
     await dropdown.waitForDisplayed();
     await dropdown.click();
@@ -1275,7 +1366,7 @@ export class VendingServiceScreen extends BaseScreen {
    */
   async isListViewDisplayed(): Promise<boolean> {
     const row = await this.driver.$(
-      '//android.view.View[@content-desc="Row 1"]'
+      '//android.view.View[contains(@content-desc,"Row 1")]'
     );
     const horizontalViews = await row.$$('./android.widget.HorizontalScrollView');
     return await horizontalViews.length === 0;
@@ -1653,6 +1744,40 @@ export class VendingServiceScreen extends BaseScreen {
     await this.selectServiceLocation(this.vendingLob, position);
   }
 
+  /** Opens the first uncompleted, non-skipped Vending station across all pending locations. */
+  async openFirstUncompletedVendingStation(
+    dashboard: DashboardScreen
+  ): Promise<string> {
+    const locationCount = await dashboard.getLocationCount();
+
+    for (let locationIndex = 0; locationIndex < locationCount; locationIndex++) {
+      await dashboard.clickLocationAt(locationIndex);
+      if (!await dashboard.isLobCardVisible('vending')) {
+        await this.tapBackArrow();
+        continue;
+      }
+
+      const stationCount = await dashboard.getServiceStationCount('vending');
+      for (let stationIndex = 0; stationIndex < stationCount; stationIndex++) {
+        const stationName = await dashboard.getServiceStationNameAt('vending', stationIndex);
+        const completed = await this.isServiceStationCompleted(stationName);
+        const skipped = await this.isServiceStationSkipped(stationName);
+
+        if (completed || skipped) {
+          continue;
+        }
+
+        await dashboard.openServiceStationAt('vending', stationIndex);
+        return stationName;
+      }
+
+      // await this.tapBackArrow();
+      await new HomeScreen(this.driver).returnToHome();
+    }
+
+    throw new Error('No uncompleted, non-skipped Vending service station was found');
+  }
+
   /**
    * New as of build 0.1.86 (live-verified 2026-08-20): opening a machine now
    * lands on an interim service-type confirmation screen first ("FULL
@@ -1786,17 +1911,21 @@ export class VendingServiceScreen extends BaseScreen {
     // Continue (same class of flake as this file's other scroll-driven
     // loops), so re-checking visibility and scrolling again beats a single
     // shot before falling through to tap()'s own timeout.
-    for (let attempt = 0; attempt < 3 && !(await this.isVisible(this.continueButton)); attempt++) {
-      await this.driver.execute('mobile: scrollGesture', {
-        left: 100,
-        top: 800,
-        width: 800,
-        height: 1200,
-        direction: 'down',
-        percent: 1.0
-      });
-    }
-    await this.tap(this.continueButton);
+
+    await this.driver.hideKeyboard().catch(() => { });
+    await this.tapBackArrow();
+
+    // for (let attempt = 0; attempt < 3 && !(await this.isVisible(this.continueButton)); attempt++) {
+    //   await this.driver.execute('mobile: scrollGesture', {
+    //     left: 100,
+    //     top: 800,
+    //     width: 800,
+    //     height: 1200,
+    //     direction: 'down',
+    //     percent: 1.0
+    //   });
+    // }
+    // await this.tap(this.continueButton);
   }
 
   /** Whether the machine checklist's After Photos tile is currently a single tappable "{Title}\n{Subtitle}" element (see this class's own note on why it starts disabled/split into two elements instead). */
@@ -1816,9 +1945,11 @@ export class VendingServiceScreen extends BaseScreen {
   }
 
   async isDexEnabled(): Promise<boolean> {
-    const el = await this.driver.$('//android.view.View[contains(@content-desc,"Dex")]');
+    const el = await this.driver.$('//android.view.View[contains(@content-desc,"DEX")]');
     return (await el.getAttribute('clickable').catch(() => 'false')) === 'true';
   }
+
+  readonly switchCamera = '//android.widget.ImageView';
 
   async isMachineDisplayed(machineId: string): Promise<boolean> {
     const el = await this.driver.$(
@@ -1857,12 +1988,13 @@ export class VendingServiceScreen extends BaseScreen {
     const el = await this.driver.$(
       '//android.view.View[contains(@content-desc,"Kit Returns")]'
     );
-    return (await el.isDisplayed()) && (await el.isEnabled());
+    return (await el.isDisplayed()) && (await el.getAttribute('clickable')) === 'true';
   }
 
 
   async tapFinal(): Promise<void> {
-    await this.driver.$('//android.view.View[@content-desc="FINAL"]').click();
+    await this.tap('//android.view.View[@content-desc="FINAL"]');
+    // await this.driver.$('//android.view.View[@content-desc="FINAL"]').click();
   }
 
   async isFinalServicePopupDisplayed(): Promise<boolean> {
@@ -1895,7 +2027,8 @@ export class VendingServiceScreen extends BaseScreen {
 
 
   async tapYes(): Promise<void> {
-    await this.driver.$('//android.widget.Button[@content-desc="Yes"]').click();
+    await this.tap('//android.widget.Button[@content-desc="Yes"]');
+    // await this.driver.$('//android.widget.Button[@content-desc="Yes"]').click();
   }
 
   async isRemovalsAndReturnsEnabled(): Promise<boolean> {
@@ -1907,7 +2040,7 @@ export class VendingServiceScreen extends BaseScreen {
 
 
   async tapSpot(): Promise<void> {
-    await this.driver.$('//android.view.View[@content-desc="SPOT"]').click();
+    await this.tap('//android.view.View[@content-desc="SPOT"]');
   }
 
   async isRouteDisplayed(routeNumber: string): Promise<boolean> {
@@ -2206,8 +2339,79 @@ export class VendingServiceScreen extends BaseScreen {
   // }
 
 
+  // private readonly qtyKeypadConfirm = '(//android.widget.Button)[last()]';
+  // async fillAllProductEndQuantities(quantity = '6', deliveryQuantity = '0', maxScrolls = 50): Promise<void> {
+  //   let consecutiveNoChanges = 0;
+  //   for (
+  //     let scroll = 0;
+  //     scroll < maxScrolls && consecutiveNoChanges < 3;
+  //     scroll++
+  //   ) {
+  //     let updatedThisPass = 0;
+  //     const endFields = await this.driver.$$('//android.widget.EditText[2]');
+  //     const deliveryFields = await this.driver.$$('//android.widget.EditText[1]');
+
+  //     // for (const field of endFields) {
+  //     for (let index = 0; index < await endFields.length; index++) {
+  //       const field = endFields[index];
+  //       if (!(await field.isDisplayed())) {
+  //         continue;
+  //       }
+
+  //       const deliveryField = deliveryFields[index];
+  //       if (deliveryField && (await deliveryField.isDisplayed())) {
+  //         const deliveryValue = (await deliveryField.getText()).trim();
+  //         // if (deliveryValue === '') {
+  //           await deliveryField.click();
+  //           try {
+  //             await deliveryField.clearValue();
+  //           } catch { }
+  //           for (const digit of deliveryQuantity) {
+  //             await (await this.driver.$(`~${digit}`)).click();
+  //           }
+  //           await this.tap(this.qtyKeypadConfirm);
+  //           await this.driver.pause(300);
+  //         // }
+  //       }
+
+  //       const currentValue = (await field.getText()).trim();
+  //       if (currentValue === quantity) {
+  //         continue;
+  //       }
+  //       await field.click();
+  //       try {
+  //         await field.clearValue();
+  //       } catch { }
+  //       for (const digit of quantity) {
+  //         await (await this.driver.$(`~${digit}`)).click();
+  //       }
+  //       await this.tap(this.qtyKeypadConfirm);
+  //       updatedThisPass++;
+  //       await this.driver.pause(300);
+  //     }
+  //     if (updatedThisPass === 0) {
+  //       consecutiveNoChanges++;
+  //     } else {
+  //       consecutiveNoChanges = 0;
+  //     }
+  //     await this.scrollDown({
+  //       left: 100,
+  //       top: 1200,
+  //       width: 800,
+  //       height: 600,
+  //       percent: 0.7 // overlap scroll
+  //     });
+  //     await this.driver.pause(500);
+  //   }
+  //   // await this.dismissNumericKeypad();
+  //   await this.driver.pause(3000);
+  //   // await this.tapBackArrow();
+  // }
+
+
+
   private readonly qtyKeypadConfirm = '(//android.widget.Button)[last()]';
-  async fillAllProductEndQuantities(quantity = '6', maxScrolls = 50): Promise<void> {
+  async fillAllProductEndQuantities(quantity = '6', deliveryQuantity = '0', maxScrolls = 50): Promise<void> {
     let consecutiveNoChanges = 0;
     for (
       let scroll = 0;
@@ -2215,9 +2419,12 @@ export class VendingServiceScreen extends BaseScreen {
       scroll++
     ) {
       let updatedThisPass = 0;
-      const endFields = await this.driver.$$('//android.widget.EditText[@hint="End"]'
-      );
-      for (const field of endFields) {
+      const endFields = await this.driver.$$('//android.widget.EditText[2]');
+      const deliveryFields = await this.driver.$$('//android.widget.EditText[1]');
+
+      // for (const field of endFields) {
+      for (let index = 0; index < await endFields.length; index++) {
+        const field = endFields[index];
         if (!(await field.isDisplayed())) {
           continue;
         }
@@ -2251,14 +2458,21 @@ export class VendingServiceScreen extends BaseScreen {
       await this.driver.pause(500);
     }
     // await this.dismissNumericKeypad();
-    this.driver.pause(3000);
+    await this.driver.pause(3000);
     // await this.tapBackArrow();
   }
 
 
+
+
+
+
+
+  private readonly deliveryQtyFields = '//android.widget.EditText[@hint="Delivery"]';
   private readonly endQtyFields = '//android.widget.EditText[@hint="End"]';
   async verifyAllProductEndQuantities(
     expectedQuantity = '6',
+    deliveryQuantity = '0',
     maxScrolls = 50
   ): Promise<void> {
     const verifiedFields = new Set<string>();
@@ -2269,7 +2483,9 @@ export class VendingServiceScreen extends BaseScreen {
       scroll++
     ) {
       let newlyVerified = 0;
-      const endFields = await this.driver.$$(this.endQtyFields);
+      // const endFields = await this.driver.$$(this.endQtyFields);
+      const endFields = await this.driver.$$('//android.widget.EditText[2]');
+      const deliveryFields = await this.driver.$$(this.deliveryQtyFields);
       const productCards = await this.driver.$$('//android.view.View[contains(@content-desc,"More info")]');
       for (let index = 0; index < await endFields.length; index++) {
         const field = endFields[index];
@@ -2281,9 +2497,10 @@ export class VendingServiceScreen extends BaseScreen {
         if (verifiedFields.has(uniqueKey)) {
           continue;
         }
+
         const actualValue = (await field.getText()).trim();
         const productName = ((await productCards[index]?.getAttribute('content-desc')) ?? ''
-          ).split('\n')[1]?.trim() ?? 'Unknown Product';
+        ).split('\n')[1]?.trim() ?? 'Unknown Product';
 
         expect(
           actualValue,
@@ -2313,6 +2530,27 @@ export class VendingServiceScreen extends BaseScreen {
       'No End quantity fields were verified'
     ).toBeGreaterThan(0);
   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2378,27 +2616,27 @@ export class VendingServiceScreen extends BaseScreen {
 
 
 
- private getExpectedHeaderDate(
-  day: 'TODAY' | 'YESTERDAY' | 'TOMORROW'
-): string {
-  const date = new Date();
+  private getExpectedHeaderDate(
+    day: 'TODAY' | 'YESTERDAY' | 'TOMORROW'
+  ): string {
+    const date = new Date();
 
-  switch (day) {
-    case 'YESTERDAY':
-      date.setDate(date.getDate() - 1);
-      break;
+    switch (day) {
+      case 'YESTERDAY':
+        date.setDate(date.getDate() - 1);
+        break;
 
-    case 'TOMORROW':
-      date.setDate(date.getDate() + 1);
-      break;
+      case 'TOMORROW':
+        date.setDate(date.getDate() + 1);
+        break;
+    }
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    const dayValue = String(date.getDate()).padStart(2, '0');
+    return `${dayValue} ${months[date.getMonth()]} ${date.getFullYear()}`;
   }
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
-  const dayValue = String(date.getDate()).padStart(2, '0');
-  return `${dayValue} ${months[date.getMonth()]} ${date.getFullYear()}`;
-}
 
 
 
@@ -2468,7 +2706,7 @@ export class VendingServiceScreen extends BaseScreen {
 
   async scrollUpUntilVisible(
     locator: string,
-    maxScrolls: number = 15
+    maxScrolls: number = 20
   ): Promise<void> {
     let previousFirstItem = '';
 
@@ -2508,69 +2746,449 @@ export class VendingServiceScreen extends BaseScreen {
 
 
 
+  // async fillAllProductQuantities(
+  //   deliveryQty = '3',
+  //   endQty = '6',
+  //   maxScrolls = 20
+  // ): Promise<void> {
+  //   const processedRows = new Set<string>();
+  //   let stalledScrolls = 0;
+
+  //   for (let scroll = 0; scroll < maxScrolls && stalledScrolls < 2; scroll++) {
+  //     const fields = [...(await this.driver.$$('//android.widget.EditText'))];
+
+  //     const processedBefore = processedRows.size;
+
+  //     for (let i = 0; i < fields.length; i += 2) {
+  //       const deliveryField = fields[i];
+  //       const endField = fields[i + 1];
+
+  //       const location = await deliveryField.getLocation();
+  //       const key = `${location.x}-${location.y}`;
+
+  //       if (processedRows.has(key)) {
+  //         continue;
+  //       }
+  //       processedRows.add(key);
+
+  //       // // Fill Delivery
+  //       await deliveryField.click();
+  //       await deliveryField.clearValue();
+
+  //       for (const digit of deliveryQty) {
+  //         await (await this.driver.$(`~${digit}`)).click();
+  //       }
+  //       await this.dismissNumericKeypad();
+
+  //       // Fill End
+  //       if (endField) {
+  //         await endField.click();
+  //         await endField.clearValue();
+
+  //         for (const digit of endQty) {
+  //           await (await this.driver.$(`~${digit}`)).click();
+  //         }
+  //         await this.dismissNumericKeypad();
+  //       }
+  //     }
+
+  //     stalledScrolls =
+  //       processedRows.size === processedBefore
+  //         ? stalledScrolls + 1
+  //         : 0;
+
+  //     if (stalledScrolls < 2) {
+  //       await this.scrollDown({
+  //         left: 100,
+  //         top: 800,
+  //         width: 800,
+  //         height: 1200,
+  //         percent: 1.0
+  //       });
+  //     }
+  //   }
+  // }
+
+
+
+  // async fillAllProductQuantities(
+  //   deliveryQty = '3',
+  //   endQty = '6',
+  //   maxScrolls = 30
+  // ): Promise<void> {
+  //   const processedSkus = new Set<string>();
+  //   let noNewRowsCount = 0;
+  //   for (
+  //     let scrollCount = 0;
+  //     scrollCount < maxScrolls && noNewRowsCount < 3;
+  //     scrollCount++
+  //   ) {
+  //     const rows = await this.driver.$$(
+  //       '//android.widget.ScrollView/android.view.View'
+  //     );
+  //     const processedBefore = processedSkus.size;
+  //     for (const row of rows) {
+  //       try {
+  //         const contentDesc =
+  //           (await row.getAttribute('content-desc')) ?? '';
+  //         if (!contentDesc.trim()) {
+  //           continue;
+  //         }
+  //         const sku = contentDesc.split('\n')[0].trim();
+  //         if (!sku || processedSkus.has(sku)) {
+  //           continue;
+  //         }
+  //         const editFields = await row.$$('.//android.widget.EditText');
+  //         if (await editFields.length < 2) {
+  //           continue;
+  //         }
+  //         const deliveryField = editFields[0];
+  //         const endField = editFields[1];
+  //         const deliveryValue = ((await deliveryField.getAttribute('text')) ?? '').trim();
+  //         if (!deliveryValue) {
+  //           await deliveryField.click();
+  //           await deliveryField.clearValue();
+  //           for (const digit of deliveryQty) {
+  //             await (await this.driver.$(`~${digit}`)).click();
+  //           }
+  //           await this.dismissNumericKeypad();
+  //         }
+
+
+  //         await endField.click();
+  //         await endField.clearValue();
+  //         for (const digit of endQty) {
+  //           await (await this.driver.$(`~${digit}`)).click();
+  //         }
+  //         await this.dismissNumericKeypad();
+  //         processedSkus.add(sku);
+  //       } catch (error) {
+  //         console.log('Skipping row:', error);
+  //       }
+  //     }
+  //     if (processedSkus.size === processedBefore) {
+  //       noNewRowsCount++;
+  //     } else {
+  //       noNewRowsCount = 0;
+  //     }
+  //     if (noNewRowsCount < 3) {
+  //       await this.scrollDown({
+  //         left: 100,
+  //         top: 1800,
+  //         width: 800,
+  //         height: 400,
+  //         percent: 0.75
+  //       });
+  //       await this.driver.pause(1000);
+  //     }
+  //   }
+  //   console.log(`Processed ${processedSkus.size} products`);
+  // }
+
+  // async fillAllProductQuantities(
+  //   deliveryQty = '3',
+  //   endQty = '6',
+  //   maxScrolls = 30
+  // ): Promise<void> {
+  //   const processedSkus = new Set<string>();
+  //   let noNewRowsCount = 0;
+  //   for (
+  //     let scrollCount = 0;
+  //     scrollCount < maxScrolls && noNewRowsCount < 3;
+  //     scrollCount++
+  //   ) {
+  //     const processedBefore = processedSkus.size;
+  //     const rows = await this.driver.$$(
+  //       '//android.widget.ScrollView/android.view.View[contains(@content-desc,"\n")]'
+  //     );
+  //     for (let index = 1; index <= await rows.length; index++) {
+  //       try {
+  //         const row = await this.driver.$(
+  //           `(//android.widget.ScrollView/android.view.View[contains(@content-desc,"\n")])[${index}]`
+  //         );
+  //         const contentDesc =
+  //           ((await row.getAttribute('content-desc')) ?? '').trim();
+  //         if (!contentDesc) {
+  //           continue;
+  //         }
+  //         const sku = contentDesc.split('\n')[0].trim();
+  //         if (!sku || processedSkus.has(sku)) {
+  //           continue;
+  //         }
+  //         const editFields = await row.$$('.//android.widget.EditText');
+  //         if (await editFields.length < 2) {
+  //           continue;
+  //         }
+  //         const deliveryField = editFields[0];
+  //         const endField = editFields[1];
+  //         const deliveryValue =
+  //           ((await deliveryField.getAttribute('text')) ?? '').trim();
+  //         const endValue =
+  //           ((await endField.getAttribute('text')) ?? '').trim();
+
+  //         // Fill Delivery only if empty
+  //         if (!deliveryValue) {
+  //           await deliveryField.click();
+  //           await deliveryField.clearValue();
+  //           for (const digit of deliveryQty) {
+  //             await (await this.driver.$(`~${digit}`)).click();
+  //           }
+  //           await this.dismissNumericKeypad();
+  //           await this.driver.pause(300);
+  //         }
+
+  //         // Fill End Inv only if empty
+  //         if (!endValue) {
+  //           await endField.click();
+  //           await endField.clearValue();
+  //           for (const digit of endQty) {
+  //             await (await this.driver.$(`~${digit}`)).click();
+  //           }
+  //           await this.dismissNumericKeypad();
+  //           await this.driver.pause(300);
+  //         }
+  //         processedSkus.add(sku);
+  //       } catch (error) {
+  //         const message =
+  //           error instanceof Error ? error.message : String(error);
+  //         console.log(
+  //           `Skipping row ${index} due to stale element: ${message}`
+  //         );
+  //       }
+  //     }
+  //     noNewRowsCount =
+  //       processedSkus.size === processedBefore
+  //         ? noNewRowsCount + 1
+  //         : 0;
+  //     if (noNewRowsCount < 3) {
+  //       await this.scrollDown({
+  //         left: 100,
+  //         top: 1800,
+  //         width: 800,
+  //         height: 400,
+  //         percent: 0.75
+  //       });
+  //       await this.driver.pause(1000);
+  //     }
+  //   }
+  //   console.log(`Processed ${processedSkus.size} unique products`);
+  // }
+
+
   async fillAllProductQuantities(
     deliveryQty = '3',
     endQty = '6',
-    maxScrolls = 20
+    maxIterations = 500
   ): Promise<void> {
-    const processedRows = new Set<string>();
-    let stalledScrolls = 0;
 
-    for (let scroll = 0; scroll < maxScrolls && stalledScrolls < 2; scroll++) {
-      const fields = [...(await this.driver.$$('//android.widget.EditText'))];
-
-      const processedBefore = processedRows.size;
-
-      for (let i = 0; i < fields.length; i += 2) {
-        const deliveryField = fields[i];
-        const endField = fields[i + 1];
-
-        const location = await deliveryField.getLocation();
-        const key = `${location.x}-${location.y}`;
-
-        if (processedRows.has(key)) {
-          continue;
-        }
-        processedRows.add(key);
-
-        // // Fill Delivery
-        // await deliveryField.click();
-        // await deliveryField.clearValue();
-
-        // for (const digit of deliveryQty) {
-        //   await (await this.driver.$(`~${digit}`)).click();
-        // }
-        // await this.dismissNumericKeypad();
-
-        // Fill End
-        if (endField) {
-          await endField.click();
-          await endField.clearValue();
-
-          for (const digit of endQty) {
-            await (await this.driver.$(`~${digit}`)).click();
+    const processedSkus = new Set<string>();
+    let lastProcessedSku = '';
+    const rowLocator =
+      '//android.view.View[contains(@content-desc,"\n")]';
+    for (let iteration = 0; iteration < maxIterations; iteration++) {
+      await this.dismissWarningIfDisplayed();
+      const rows = await this.driver.$$(rowLocator);
+      let processedRow = false;
+      let foundAnchor = !lastProcessedSku;
+      for (const row of rows) {
+        await this.dismissWarningIfDisplayed();
+        try {
+          const contentDesc =
+            ((await row.getAttribute('content-desc')) ?? '').trim();
+          if (!contentDesc) {
+            continue;
           }
-          await this.dismissNumericKeypad();
+          const sku = contentDesc.split('\n')[0].trim();
+          //
+          // Resume after the last processed SKU
+          //
+          if (!foundAnchor) {
+            if (sku === lastProcessedSku) {
+              foundAnchor = true;
+            }
+            continue;
+          }
+
+          //
+          // Skip anchor row itself
+          //
+          if (sku === lastProcessedSku) {
+            continue;
+          }
+          if (processedSkus.has(sku)) {
+            continue;
+          }
+          const editFields = await row.$$('.//android.widget.EditText');
+
+          //
+          // Row is partially rendered
+          //
+          if (await editFields.length < 2) {
+            continue;
+          }
+
+          let deliveryField = editFields[0];
+          let endField = editFields[1];
+          let deliveryValue =
+            ((await deliveryField.getAttribute('text')) ?? '').trim();
+          let endValue =
+            ((await endField.getAttribute('text')) ?? '').trim();
+          console.log(
+            `SKU=${sku}, Delivery=${deliveryValue}, End=${endValue}`
+          );
+
+          let updated = false;
+
+          //
+          // Fill Delivery if empty
+          //
+          if (!deliveryValue) {
+            await deliveryField.click();
+            for (const digit of deliveryQty) {
+              await (await this.driver.$(`~${digit}`)).click();
+            }
+            await this.dismissNumericKeypad();
+            await this.driver.pause(300);
+            updated = true;
+            //
+            // Compose refresh protection
+            //
+            const refreshedRow = await this.driver.$(
+              `//android.view.View[
+              starts-with(@content-desc,"${sku}\n")
+            ]`
+            );
+            const refreshedFields =
+              await refreshedRow.$$('.//android.widget.EditText');
+            if (await refreshedFields.length >= 2) {
+              endField = refreshedFields[1];
+              endValue =
+                ((await endField.getAttribute('text')) ?? '').trim();
+            }
+          }
+
+          //
+          // Fill End Inventory if empty
+          //
+          if (!endValue) {
+            await endField.click();
+            for (const digit of endQty) {
+              await (await this.driver.$(`~${digit}`)).click();
+            }
+            await this.dismissNumericKeypad();
+            await this.driver.pause(300);
+            updated = true;
+          }
+
+          //
+          // Skip rows already filled
+          //
+          if (!updated) {
+            processedSkus.add(sku);
+            continue;
+          }
+          processedSkus.add(sku);
+          lastProcessedSku = sku;
+          console.log(`Processed SKU ${sku}`);
+          processedRow = true;
+
+          //
+          // IMPORTANT
+          // Process only one row per iteration
+          //
+          break;
+        } catch (error) {
+          console.log(
+            `Failed row: ${error instanceof Error
+              ? error.message
+              : String(error)
+            }`
+          );
         }
       }
 
-      stalledScrolls =
-        processedRows.size === processedBefore
-          ? stalledScrolls + 1
-          : 0;
+      //
+      // Re-scan immediately after editing
+      //
+      if (processedRow) {
+        continue;
+      }
 
-      if (stalledScrolls < 2) {
-        await this.scrollDown({
-          left: 100,
-          top: 800,
-          width: 800,
-          height: 1200,
-          percent: 1.0
-        });
+      //
+      // Bring last processed SKU near top
+      //
+      if (lastProcessedSku) {
+        try {
+          const anchor = await this.driver.$(`
+            //android.view.View[starts-with(@content-desc,"${lastProcessedSku}\n")]`);
+          if (await anchor.isExisting()) {
+            await anchor.scrollIntoView();
+            await this.driver.pause(500);
+          }
+        } catch { }
+      }
+
+      //
+      // Small overlap scroll
+      // prevents skipping rows
+      //
+      await this.scrollDown({
+        left: 100,
+        top: 1600,
+        width: 800,
+        height: 250,
+        percent: 0.20
+      });
+      await this.driver.pause(1000);
+
+      //
+      // End-of-list check
+      //
+      const visibleRows = await this.driver.$$(rowLocator);
+      let foundUnprocessedRow = false;
+      for (const row of visibleRows) {
+        try {
+          const contentDesc =
+            ((await row.getAttribute('content-desc')) ?? '').trim();
+          if (!contentDesc) {
+            continue;
+          }
+          const sku = contentDesc.split('\n')[0].trim();
+          const editFields =
+            await row.$$('.//android.widget.EditText');
+          if (
+            await editFields.length >= 2 &&
+            !processedSkus.has(sku)
+          ) {
+            foundUnprocessedRow = true;
+            break;
+          }
+        } catch { }
+      }
+      if (!foundUnprocessedRow) {
+        console.log(
+          `Completed processing ${processedSkus.size} SKUs`
+        );
+        break;
       }
     }
   }
 
+
+  async dismissWarningIfDisplayed(): Promise<void> {
+  try {
+    const okBtn = await this.driver.$(
+      '//android.widget.Button[@content-desc="OK"]'
+    );
+    if (await okBtn.isDisplayed().catch(() => false)) {
+      console.log('Warning popup detected. Clicking OK.');
+      await okBtn.click();
+      await this.driver.pause(500);
+    }
+  } catch {
+    // Warning not displayed
+  }
+}
 
   protected readonly vendingStationsHeader =
     '//android.widget.ImageView[contains(@content-desc,"Service stations")]';
@@ -2599,7 +3217,7 @@ export class VendingServiceScreen extends BaseScreen {
     await spotDelivery.waitForDisplayed({ timeout: 15000 });
     const contentDesc = await spotDelivery.getAttribute('content-desc');
     expect(contentDesc).toMatch(/^SPOT,/);
-}
+  }
 
   async enterFirstEndValue(value: string): Promise<void> {
     const endField = await this.driver.$('(//android.widget.EditText)[2]');

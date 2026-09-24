@@ -77,6 +77,10 @@ export class DashboardScreen extends BaseScreen {
     return `//android.widget.ImageView[starts-with(@content-desc,"${lob}")]/following-sibling::android.view.View[${index}]`;
   }
 
+  private serviceStationAtIndex(lob: Lob, index: number): string {
+    return `//android.widget.ImageView[starts-with(@content-desc,"${lob}")]/following-sibling::android.view.View[${index + 2}]`;
+  }
+
   /** M-TC-008 "updated progress bar" - the LOB card's completion-progress node, immediately following its header (see nthServiceStationUnder's own corrected note). */
   private serviceStationProgress(lob: Lob): string {
     return `//android.widget.ImageView[starts-with(@content-desc,"${lob}")]/following-sibling::android.view.View[1]`;
@@ -123,9 +127,9 @@ export class DashboardScreen extends BaseScreen {
   }
 
   private serviceStationByName(lob: Lob, stationName: string): string {
-  return `//android.widget.ImageView[starts-with(@content-desc,"${lob}")]
+    return `//android.widget.ImageView[starts-with(@content-desc,"${lob}")]
           /following-sibling::android.view.View[contains(@content-desc,"${stationName}")]`;
-}
+  }
   // async openServiceStationByName(
   //   lob: Lob,
   //   stationName: string
@@ -136,114 +140,114 @@ export class DashboardScreen extends BaseScreen {
   //   await station.waitForDisplayed({ timeout: 10000 });
   //   await station.click();
   // }
-  
 
 
 
 
 
-async openServiceStationByName(
-  lob: Lob,
-  stationName: string
-): Promise<void> {
-  await this.clickLob(lob);
-  const targetLocator = `//android.view.View[contains(@content-desc,"${stationName}")]`;
-  // const stationRows =
-  //   `//android.widget.ImageView[contains(@content-desc,"${stationName}")]`;
+
+  async openServiceStationByName(
+    lob: Lob,
+    stationName: string
+  ): Promise<void> {
+    await this.clickLob(lob);
+    const targetLocator = `//android.view.View[contains(@content-desc,"${stationName}")]`;
+    // const stationRows =
+    //   `//android.widget.ImageView[contains(@content-desc,"${stationName}")]`;
     const stationRows =
-  '//android.widget.ScrollView//android.view.View[@clickable="true"]';
-  let previousLastStation = '';
-  for (let i = 0; i < 15; i++) {
-    const stations = await this.driver.$$(targetLocator);
-    if (await stations.length > 0 && await stations[0].isDisplayed()) {
-      await stations[0].click();
-      return;
-    }
-    const visibleStations = await this.driver.$$(stationRows);
-    if (await visibleStations.length === 0) {
-      break;
-    }
-    const lastStation =
-      visibleStations[await visibleStations.length - 1];
-    const lastStationName =
-      (await lastStation.getAttribute('content-desc')) ?? '';
-
-    // Reached end of list
-    if (lastStationName === previousLastStation) {
-      break;
-    }
-    previousLastStation = lastStationName;
-    await this.swipe(
-      540, 1900,
-      540, 1200
-    );
-    await this.driver.pause(800);
-  }
-  throw new Error(
-    `Service Station "${stationName}" not found`
-  );
-}
-
-
-async waitForServiceStationVisible(
-  lob: Lob,
-  stationName: string,
-  maxScrolls: number = 15
-): Promise<boolean> {
-  await this.clickLob(lob);
-
-  const targetLocator =
-    `//android.view.View[contains(@content-desc,"${stationName}")]`;
-
-  const stationRows =
-    '//android.widget.ScrollView//android.view.View[@clickable="true"]';
-
-  let previousLastStation = '';
-
-  for (let i = 0; i < maxScrolls; i++) {
-    const found = await this.driver.waitUntil(
-      async () => {
-        const stations = await this.driver.$$(targetLocator);
-        return await stations.length > 0 &&
-          await stations[0].isDisplayed();
-      },
-      {
-        timeout: 3000,
-        interval: 500,
-        timeoutMsg: ''
+      '//android.widget.ScrollView//android.view.View[@clickable="true"]';
+    let previousLastStation = '';
+    for (let i = 0; i < 15; i++) {
+      const stations = await this.driver.$$(targetLocator);
+      if (await stations.length > 0 && await stations[0].isDisplayed()) {
+        await stations[0].click();
+        return;
       }
-    ).then(() => true).catch(() => false);
+      const visibleStations = await this.driver.$$(stationRows);
+      if (await visibleStations.length === 0) {
+        break;
+      }
+      const lastStation =
+        visibleStations[await visibleStations.length - 1];
+      const lastStationName =
+        (await lastStation.getAttribute('content-desc')) ?? '';
 
-    if (found) {
-      return true;
+      // Reached end of list
+      if (lastStationName === previousLastStation) {
+        break;
+      }
+      previousLastStation = lastStationName;
+      await this.swipe(
+        540, 1900,
+        540, 1200
+      );
+      await this.driver.pause(800);
     }
-
-    const visibleStations = await this.driver.$$(stationRows);
-
-    if (await visibleStations.length === 0) {
-      break;
-    }
-
-    const lastStation = visibleStations[await visibleStations.length - 1];
-    const lastStationName =
-      (await lastStation.getAttribute('content-desc')) ?? '';
-
-    if (lastStationName === previousLastStation) {
-      break;
-    }
-
-    previousLastStation = lastStationName;
-
-    await this.swipe(
-      540, 1900,
-      540, 1200
+    throw new Error(
+      `Service Station "${stationName}" not found`
     );
-
-    await this.driver.pause(1000);
   }
 
-  return false;
-}
+
+  async waitForServiceStationVisible(
+    lob: Lob,
+    stationName: string,
+    maxScrolls: number = 15
+  ): Promise<boolean> {
+    await this.clickLob(lob);
+
+    const targetLocator =
+      `//android.view.View[contains(@content-desc,"${stationName}")]`;
+
+    const stationRows =
+      '//android.widget.ScrollView//android.view.View[@clickable="true"]';
+
+    let previousLastStation = '';
+
+    for (let i = 0; i < maxScrolls; i++) {
+      const found = await this.driver.waitUntil(
+        async () => {
+          const stations = await this.driver.$$(targetLocator);
+          return await stations.length > 0 &&
+            await stations[0].isDisplayed();
+        },
+        {
+          timeout: 3000,
+          interval: 500,
+          timeoutMsg: ''
+        }
+      ).then(() => true).catch(() => false);
+
+      if (found) {
+        return true;
+      }
+
+      const visibleStations = await this.driver.$$(stationRows);
+
+      if (await visibleStations.length === 0) {
+        break;
+      }
+
+      const lastStation = visibleStations[await visibleStations.length - 1];
+      const lastStationName =
+        (await lastStation.getAttribute('content-desc')) ?? '';
+
+      if (lastStationName === previousLastStation) {
+        break;
+      }
+
+      previousLastStation = lastStationName;
+
+      await this.swipe(
+        540, 1900,
+        540, 1200
+      );
+
+      await this.driver.pause(1000);
+    }
+
+    return false;
+  }
 
 
   async getNthServiceStationName(
@@ -293,56 +297,56 @@ async waitForServiceStationVisible(
   // }
 
   async clickLocationByName(name: string): Promise<void> {
-  await this.ensurePendingActionTabSelected();
+    await this.ensurePendingActionTabSelected();
 
-  const targetLocator =
-    `//android.widget.ImageView[contains(@content-desc,"${name}")]`;
+    const targetLocator =
+      `//android.widget.ImageView[contains(@content-desc,"${name}")]`;
 
-  const locationRows =
-    '//android.widget.ImageView[@clickable="true"]';
+    const locationRows =
+      '//android.widget.ImageView[@clickable="true"]';
 
-  let previousLastItem = '';
+    let previousLastItem = '';
 
-  for (let i = 0; i < 30; i++) {
-    const target = await this.driver.$$(targetLocator);
+    for (let i = 0; i < 30; i++) {
+      const target = await this.driver.$$(targetLocator);
 
-    if (await target.length > 0 && await target[0].isDisplayed()) {
-      await target[0].click();
-      return;
+      if (await target.length > 0 && await target[0].isDisplayed()) {
+        await target[0].click();
+        return;
+      }
+
+      const visibleLocations = await this.driver.$$(locationRows);
+      if (await visibleLocations.length === 0) {
+        break;
+      }
+
+      const lastItem =
+        visibleLocations[await visibleLocations.length - 1];
+
+      const lastItemName =
+        (await lastItem.getAttribute('content-desc')) ?? '';
+
+      // End of list
+      if (lastItemName === previousLastItem) {
+        break;
+      }
+
+      previousLastItem = lastItemName;
+
+      // Smaller swipe so the last visible item
+      // approximately becomes the first visible item
+      await this.swipe(
+        540, 1900,
+        540, 1200
+      );
+
+      await this.driver.pause(800);
     }
 
-    const visibleLocations = await this.driver.$$(locationRows);
-    if (await  visibleLocations.length === 0) {
-      break;
-    }
-
-    const lastItem =
-      visibleLocations[await visibleLocations.length - 1];
-
-    const lastItemName =
-      (await lastItem.getAttribute('content-desc')) ?? '';
-
-    // End of list
-    if (lastItemName === previousLastItem) {
-      break;
-    }
-
-    previousLastItem = lastItemName;
-
-    // Smaller swipe so the last visible item
-    // approximately becomes the first visible item
-    await this.swipe(
-      540, 1900,
-      540, 1200
+    throw new Error(
+      `Location "${name}" not found in Pending Actions list`
     );
-
-    await this.driver.pause(800);
   }
-
-  throw new Error(
-    `Location "${name}" not found in Pending Actions list`
-  );
-}
 
   /**
    * The name of the first stop currently listed under Pending action.
@@ -397,32 +401,44 @@ async waitForServiceStationVisible(
    * serviced. Returns false rather than throwing when the stop genuinely is
    * not on the schedule, so callers can treat that as "does not qualify".
    */
-  async scrollToAndClickLocationByName(name: string, maxScrolls = 25): Promise<boolean> {
+  async scrollToAndClickLocationByName(name: string, maxScrolls = 30): Promise<boolean> {
     // NOT the tab-anchored following-sibling path clickLocationByName() uses:
     // the "Pending action" header itself scrolls out of the accessibility tree
     // as soon as the list moves, so that path can never match a scrolled-to
     // row. Live-confirmed 2026-08-25. A plain clickable+content-desc match is
     // what actually resolves; stop names are distinctive enough to be safe.
     const rowFor = (_tab: string) => `//*[@clickable="true" and @content-desc="${name}"]`;
-    for (const tab of ['Pending action', 'Completed']) {
+    for (const tab of ['Pending action', 'Completed'] as const) {
+      const tabCount = await this.tabCount(tab).catch(() => -1);
+      if (tabCount === 0) {
+        continue;
+      }
       await this.tap(`//android.view.View[contains(@content-desc,"${tab}")]`);
-      await this.driver.pause(1_200);
+      await this.driver.pause(300);
+      let scrolls = 0;
       for (let i = 0; i < maxScrolls; i++) {
         if (await this.isVisible(rowFor(tab))) {
           await this.tap(rowFor(tab));
           return true;
         }
-        await this.driver.executeScript('mobile: scrollGesture', [
+        const canScrollFurther = await this.driver.executeScript('mobile: scrollGesture', [
           { left: 100, top: 600, width: 800, height: 1200, direction: 'down', percent: 0.8 }
-        ]);
-        await this.driver.pause(500);
+        ]) as boolean;
+        scrolls++;
+        if (!canScrollFurther) {
+          break;
+        }
+        await this.driver.pause(250);
       }
       // Restore the list to the top before trying the other tab - Home's own
       // "Deliveries" title scrolls off, and returnToHome() waits on it.
-      for (let i = 0; i < maxScrolls; i++) {
-        await this.driver.executeScript('mobile: scrollGesture', [
+      for (let i = 0; i < scrolls; i++) {
+        const canScrollFurther = await this.driver.executeScript('mobile: scrollGesture', [
           { left: 100, top: 600, width: 800, height: 1200, direction: 'up', percent: 1.0 }
-        ]);
+        ]) as boolean;
+        if (!canScrollFurther) {
+          break;
+        }
       }
     }
     return false;
@@ -640,6 +656,32 @@ async waitForServiceStationVisible(
     return count;
   }
 
+  async clickLocationAt(index: number): Promise<void> {
+    await this.ensurePendingActionTabSelected();
+    await this.waitFor(this.deliveryLocationList);
+    const elements = await this.driver.$$(this.deliveryLocationList);
+    if (index < 0 || index >= await elements.length) {
+      throw new Error(`Location index ${index} is outside the pending location list`);
+    }
+    await elements[index].click();
+  }
+
+  async getServiceStationCount(lob: Lob): Promise<number> {
+    const cardText = await this.getLobCardText(lob);
+    return Number(/(\d+)\s+Service stations?/i.exec(cardText)?.[1] ?? 0);
+  }
+
+  async getServiceStationNameAt(lob: Lob, index: number): Promise<string> {
+    const station = await this.driver.$(this.serviceStationAtIndex(lob, index));
+    const contentDesc = (await station.getAttribute('content-desc')) ?? '';
+    return contentDesc.split('\n')[0].trim();
+  }
+
+  async openServiceStationAt(lob: Lob, index: number): Promise<void> {
+    await this.clickLob(lob);
+    await this.tap(this.serviceStationAtIndex(lob, index));
+  }
+
   /**
    * Ported from "Click on the ${position} location" - uses 0-based direct
    * array indexing (RF's "Convert position to index value" keyword), unlike
@@ -738,12 +780,12 @@ async waitForServiceStationVisible(
   //   "No Service" / account+address / "Reason for skipping stop | Select
   //   reason" / "Select order option" / (o) Leave on truck / (o) Return to
   //   warehouse / [Skip stop] DISABLED
-  private readonly skipSheetTitle = '~No Service';
-  private readonly skipReasonRow = '//android.view.View[starts-with(@content-desc,"Reason for skipping stop")]';
+  private readonly skipSheetTitle = '~Reason for No Service';
+  private readonly skipReasonRow = '//android.view.View[contains(@content-desc,"Select reason")]';
   private readonly skipDispositionLeaveOnTruck = '//android.widget.RadioButton[@content-desc="Leave on truck"]';
   private readonly skipDispositionReturnToWarehouse =
     '//android.widget.RadioButton[@content-desc="Return to warehouse"]';
-  private readonly skipStopButton = '//android.widget.Button[@content-desc="Skip stop"]';
+  private readonly skipStopButton = '//android.widget.Button[@content-desc="Save"]';
 
   /**
    * Opens the skip sheet for a service station WITHOUT skipping anything -

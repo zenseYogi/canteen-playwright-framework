@@ -1,5 +1,6 @@
 import { BaseScreen } from './base.screen';
 import type { Position } from '../utils/position';
+import { expect } from '@fixtures/appium.fixture';
 
 /**
  * Coffee LOB - servicing a delivery location. Ported from coffee_keywords.robot.
@@ -20,7 +21,7 @@ export class CoffeeServiceScreen extends BaseScreen {
   private readonly signatureScreen =
     '//android.widget.FrameLayout[@resource-id="android:id/content"]/android.widget.FrameLayout/android.view.View/android.view.View/android.view.View/android.view.View/android.view.View[5]';
   private readonly signOffButton = '~Sign off';
-  private readonly equipmentAudit = '//android.view.View[starts-with(@content-desc, "Equipment audit")]';
+  private readonly equipmentAudit = '//android.view.View[starts-with(@content-desc, "Equipment Audit")]';
   // Live-verified 2026-07-27 on a Coffee service stop (Route 10/TODAY,
   // "Alan B. Levan |NSU Broward Center of Innovation"'s checklist) -
   // Before Photos is the first tile, dashed border until completed/skipped.
@@ -40,7 +41,7 @@ export class CoffeeServiceScreen extends BaseScreen {
   // Same hint-encoding pattern as Market's Add Product screen: the
   // Account/Manufacturer/Model dropdown-style fields expose "{Label}\n
   // {Value}" as one content-desc, not separate elements.
-  private readonly equipmentAuditTitle = '~Equipment audit';
+  private readonly equipmentAuditTitle = '~Equipment Audit';
   private readonly equipmentAuditEmptyStateHeading = '~Log equipment audit';
   private readonly equipmentAuditEmptyStateMessage =
     '~To add equipments to this service, please add equipment individually to this service location.';
@@ -58,7 +59,7 @@ export class CoffeeServiceScreen extends BaseScreen {
    */
   private readonly addEquipmentTrigger =
     '//*[@content-desc="Add equipment" or @content-desc="section_header_add_cta"]';
-  private readonly addEquipmentTitle = '//android.view.View[@content-desc="Add equipment"]';
+  private readonly addEquipmentTitle = '//android.view.View[@content-desc="Add Equipment"]';
   private readonly addEquipmentSubmitButton = '//android.widget.Button[@content-desc="Add equipment"]';
   private addEquipmentFieldSelector(label: string): string {
     return `//android.view.View[starts-with(@content-desc,"${label}\n")]`;
@@ -90,9 +91,9 @@ export class CoffeeServiceScreen extends BaseScreen {
   private equipmentCard(name: string): string {
     return `//android.view.View[starts-with(@content-desc,"${name}\n")]`;
   }
-  private readonly equipmentDetailTitle = '//android.view.View[@content-desc="Equipment detail"]';
+  private readonly equipmentDetailTitle = '//android.view.View[@content-desc="Equipment Detail"]';
   private readonly equipmentDoesNotExistCheckbox = '//android.widget.CheckBox';
-  private readonly verifyEquipmentSubmitButton = '~Verify equipment';
+  private readonly verifyEquipmentSubmitButton = '~Verify Equipment';
 
   // Excel TC043/TC046/TC054/TC065 (Account/Manufacturer/Model "Select a
   // stop"-style bottom sheets) - live-verified 2026-07-28: each sheet has
@@ -400,7 +401,7 @@ export class CoffeeServiceScreen extends BaseScreen {
     if (!(await el.isExisting())) {
       return false;
     }
-    return ((await el.getAttribute('enabled').catch(() => 'false')) === 'true');
+    return ((await el.getAttribute('clickable').catch(() => 'false')) === 'true');
   }
 
   /** C-TC-012 - swipes the first saved presale row left to reveal its delete control. Needs the SLOW gesture - see revealRowDelete. */
@@ -864,7 +865,12 @@ export class CoffeeServiceScreen extends BaseScreen {
     const field = await this.driver.$(this.deliveredQtyField);
     await field.waitForDisplayed({ timeout: 15_000 });
     await field.click();
-    await field.setValue(value);
+
+    for (const digit of value) {
+            await (await this.driver.$(`~${digit}`)).click();
+    }
+
+    // await field.setValue(value);
     // A signed delivery raises the edit confirmation HERE - on the value
     // actually changing, not on opening the screen or focusing the field.
     // Its Yes button does nothing (see BUG note below), so there is no way
@@ -878,6 +884,17 @@ export class CoffeeServiceScreen extends BaseScreen {
           'Discovery should have rejected this station; pick one whose Delivery tile is not yet green.'
       );
     }
+  }
+
+  async editDeliveredQuantity(value: string): Promise<void> {
+    const field = await this.driver.$(this.deliveredQtyField);
+    await field.waitForDisplayed({ timeout: 15_000 });
+    await field.click();
+
+    for (const digit of value) {
+            await (await this.driver.$(`~${digit}`)).click();
+    }
+    
   }
 
   // ---- The signed-delivery edit confirmation, and the bug in it ----
@@ -934,7 +951,22 @@ export class CoffeeServiceScreen extends BaseScreen {
     if (!(await this.isSignedDeliveryEditWarningVisible())) {
       return false;
     }
-    await this.tap('//android.widget.Button[@content-desc="Cancel"]');
+    await this.tap('~Ok');
+    await this.driver
+      .waitUntil(async () => !(await this.isSignedDeliveryEditWarningVisible()), { timeout: 20_000, interval: 1_000 })
+      .catch(() => undefined);
+    return true;
+  }
+
+
+  async confirmSignedDelivery(waitMs = 4_000): Promise<boolean> {
+    await this.driver
+      .waitUntil(async () => this.isSignedDeliveryEditWarningVisible(), { timeout: waitMs, interval: 500 })
+      .catch(() => undefined);
+    if (!(await this.isSignedDeliveryEditWarningVisible())) {
+      return false;
+    }
+    await this.tap('~Yes');
     await this.driver
       .waitUntil(async () => !(await this.isSignedDeliveryEditWarningVisible()), { timeout: 20_000, interval: 1_000 })
       .catch(() => undefined);
@@ -1217,7 +1249,7 @@ export class CoffeeServiceScreen extends BaseScreen {
   // openSkipPhotoReasonSheet/isSkipPhotoSubmitEnabled/enterSkipPhotoReason/
   // waitForSkipPhotoSubmitEnabled/confirmSkipPhoto) apply unchanged, just
   // against this different trigger tile.
-  private readonly afterPhotos = '//android.view.View[starts-with(@content-desc,"After Photos")]';
+  private readonly afterPhotosTile = '//android.view.View[starts-with(@content-desc,"After Photos")]';
 
   /** Opens the After Photos step's "Add supporting photo" modal - see openBeforePhotos's own note on the shared skip-photo flow beyond this. */
   /**
@@ -1232,14 +1264,14 @@ export class CoffeeServiceScreen extends BaseScreen {
    * and note it must be used as a BEFORE/AFTER pair.
    */
   async isPhotoTileComplete(which: 'before' | 'after'): Promise<boolean> {
-    const selector = which === 'after' ? this.afterPhotos : this.beforePhotos;
+    const selector = which === 'after' ? this.afterPhotosTile : this.beforePhotos;
     const el = await this.driver.$(selector);
     await el.waitForDisplayed({ timeout: 15_000 });
     return this.hasCompletionGreen(el);
   }
 
   async openAfterPhotos(): Promise<void> {
-    await this.openPhotoTrigger(this.afterPhotos);
+    await this.openPhotoTrigger(this.afterPhotosTile);
   }
 
   /**
@@ -1574,7 +1606,7 @@ export class CoffeeServiceScreen extends BaseScreen {
 
   /** C-TC-011 - whether the delete control revealed by revealDeliveryProductDelete() is showing. */
   async isDeliveryProductDeleteIconVisible(): Promise<boolean> {
-    return this.isRowDeleteIconVisible(this.deliveryProductRowAny);
+    return await this.isRowDeleteIconVisible(this.deliveryProductRowAny);
   }
 
   /** C-TC-011 - taps the delete control revealed by revealDeliveryProductDelete(). */
@@ -1584,7 +1616,7 @@ export class CoffeeServiceScreen extends BaseScreen {
 
   /** C-TC-011 - whether the "Delete Product" confirmation is showing. */
   async isDeleteProductConfirmVisible(): Promise<boolean> {
-    return this.isVisible(this.deleteProductConfirm);
+    return await this.isVisible(this.deleteProductConfirm);
   }
 
   /** C-TC-011 - the confirmation's full message, for asserting it names the product. */
@@ -1945,13 +1977,13 @@ export class CoffeeServiceScreen extends BaseScreen {
   }> {
     return {
       account: await this.isVisible(this.addEquipmentFieldSelector('Account')),
-      manufacturer: await this.isVisible(this.addEquipmentFieldSelector('Manufacturer')),
-      model: await this.isVisible(this.addEquipmentFieldSelector('Model')),
+      manufacturer: await this.isVisible(this.addEquipmentFieldSelector('Manufacturer*')),
+      model: await this.isVisible(this.addEquipmentFieldSelector('Model*')),
       barcode: await this.isVisible('//android.widget.EditText[@hint="Barcode"]'),
       serialNumber: await this.isVisible('//android.widget.EditText[@hint="Serial Number"]'),
       assetNumber: await this.isVisible('//android.widget.EditText[@hint="Asset Number"]'),
-      netTlmConnected: await this.isVisible(this.addEquipmentFieldSelector('Net/TLM Connected')),
-      plumbed: await this.isVisible(this.addEquipmentFieldSelector('Plumbed')),
+      netTlmConnected: await this.isVisible('//android.view.View[starts-with(@content-desc,"Net/TLM Connected")]'),
+      plumbed: await this.isVisible('//android.view.View[starts-with(@content-desc,"Plumbed")]'),
       photos: await this.isVisible(this.addEquipmentFieldSelector('Photos'))
     };
   }

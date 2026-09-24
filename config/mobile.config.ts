@@ -45,7 +45,7 @@ export const mobileConfig = {
     operationLabel: process.env.ROUTE_OPERATION_LABEL || 'Charlotte, NC',
     routeSearch: process.env.ROUTE_SEARCH || 'Route 103',
     routeLabel: process.env.ROUTE_LABEL || 'Route 103',
-    day: (process.env.ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'YESTERDAY'
+    day: (process.env.ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
   },
 
   // defaultRoute: {
@@ -84,24 +84,34 @@ export const mobileConfig = {
   // wrong route silently, failing on data rather than on anything real. Name
   // the route after the LOB that owns it, and that class of accident cannot
   // happen again.
-  vendingRoute: {
-    operationSearch: process.env.VENDING_OPERATION_SEARCH || 'Miami',
-    operationLabel: process.env.VENDING_OPERATION_LABEL || 'Miami, FL',
-    routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 990',
-    routeLabel: process.env.VENDING_ROUTE_LABEL || 'Route 990',
+  // vendingRoute: {
+  //   operationSearch: process.env.VENDING_OPERATION_SEARCH || 'Miami',
+  //   operationLabel: process.env.VENDING_OPERATION_LABEL || 'Miami, FL',
+  //   routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 990',
+  //   routeLabel: process.env.VENDING_ROUTE_LABEL || 'Route 990',
+  //   day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
+  // },
+
+
+vendingRoute: {
+    operationSearch: process.env.VENDING_OPERATION_SEARCH || 'Asheville',
+    operationLabel: process.env.VENDING_OPERATION_LABEL || 'Asheville, NC',
+    routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 790',
+    routeLabel: process.env.VENDING_ROUTE_LABEL || 'Route 790',
     day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
   },
+
 
   vendingWetMachineRoute: {
     operationSearch: process.env.VENDING_OPERATION_SEARCH || 'Bloomington',
     operationLabel: process.env.VENDING_OPERATION_LABEL || 'Bloomington, IL',
     routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 50',
     routeLabel: process.env.VENDING_ROUTE_LABEL || 'Route 50',
-    day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
+    // day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
     // UNVERIFIED on Miami 990 - carried over from Charlotte 103, where
     // YESTERDAY is where the seeded data lives. Confirm on the first Vending
     // run against this route and correct if the data sits on TODAY instead.
-    day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'YESTERDAY'
+    day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
   },
   // Coffee's own route. Holds the value `vendingRoute` used to carry, so every
   // Coffee test keeps running exactly where it has been all along - the switch

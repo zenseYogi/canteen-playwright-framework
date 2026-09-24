@@ -24,10 +24,9 @@ export class MfaScreen extends BaseScreen {
   // RouteSetupScreen.screenTitle's matching fix for the same locator.
   private readonly routeSetupGateTitle = '~Route Setup';
 
-  // New as of build 0.1.86 (live-verified 2026-08-20): a "Select Day" bottom
-  // sheet (content-desc exactly "Select Day", NOT "Select a day" -
-  // RouteSetupScreen.waitForSyncAndDaySheet's older locator was stale too,
-  // see its own fix) now appears directly after MFA approval even for an
+  // The day sheet is exposed as "Select Date" in the current UI hierarchy;
+  // retain the older "Select Day" title for compatibility with older builds.
+  // This sheet can appear directly after MFA approval even for an
   // account that already has an assigned route (Miami, FL / Route 010
   // pre-filled, no operation/route search needed) - previously only
   // RouteSetupScreen.changeRouteAndSelectDay's post-confirm sync flow
@@ -37,6 +36,11 @@ export class MfaScreen extends BaseScreen {
   // that's what caused login.spec.ts's 150s timeout. Checked BEFORE the
   // hamburger so it's never masked by the false-positive dashboard read.
   private readonly selectDaySheetTitle = '~Select Day';
+  private readonly selectDateSheetTitle = '~Select Date';
+
+  async isSelectDaySheetVisible(): Promise<boolean> {
+    return (await this.isVisible(this.selectDateSheetTitle)) || (await this.isVisible(this.selectDaySheetTitle));
+  }
 
   /**
    * Waits for manual MFA approval, then reports which screen the app landed
@@ -53,14 +57,14 @@ export class MfaScreen extends BaseScreen {
         const [dashboardVisible, routeSetupVisible, selectDayVisible] = await Promise.all([
           this.isVisible(this.hamburgerIcon),
           this.isVisible(this.routeSetupGateTitle),
-          this.isVisible(this.selectDaySheetTitle)
+          this.isSelectDaySheetVisible()
         ]);
         return dashboardVisible || routeSetupVisible || selectDayVisible;
       },
       { timeout: timeoutMs, interval: 2000, timeoutMsg: 'Neither Dashboard, the Route Setup gate, nor the Select Day sheet appeared after MFA approval' }
     );
 
-    if (await this.isVisible(this.selectDaySheetTitle)) {
+    if (await this.isSelectDaySheetVisible()) {
       return 'select-day';
     }
     return (await this.isVisible(this.routeSetupGateTitle)) ? 'route-setup' : 'dashboard';

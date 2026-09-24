@@ -38,7 +38,8 @@ export class BaseScreen {
   // title instead of the button, making an actually-disabled submit button
   // read as enabled. Scoped to the Button class specifically to avoid that.
   protected readonly skipPhotoModalTitle = '~Add supporting photo';
-  protected readonly afterPhotos = '~After Photos';
+  // protected readonly afterPhotos = '~After Photos';
+    protected readonly afterPhotos = '//android.view.View[contains(@content-desc,"After Photos")]';
   protected readonly skipPhotoButton = '//android.widget.Button[@content-desc="Skip photo"]';
   // CORRECTED (live-verified 2026-07-28, Market's own equivalent flow):
   // once the field has been typed into and cleared once, its `hint`
@@ -58,8 +59,8 @@ export class BaseScreen {
   // protected readonly searchList = '//android.widget.ScrollView/android.view.View/android.view.View';
   // protected readonly searchList =
   //   '//android.view.View[@clickable="true" and @focusable="true" and @content-desc]';
-    protected readonly searchList =
-  '//android.view.View[contains(@content-desc,"SKU:") and @clickable="true"]';
+  protected readonly searchList =
+    '//android.view.View[contains(@content-desc,"SKU:") and @clickable="true"]';
   protected readonly cameraPermissionAllowButton =
     '//android.widget.Button[@resource-id="com.android.permissioncontroller:id/permission_allow_foreground_only_button"]';
   // Product-list header controls (Sort/Filter/Planogram) - live-verified on
@@ -336,8 +337,10 @@ export class BaseScreen {
   /** Element's enabled/disabled state - distinct from isVisible/isDisplayed. Needed for the Excel test suite's many "Continue/Add disabled until X" assertions, which RF never tested. */
   async isEnabled(selector: string): Promise<boolean> {
     const el = await this.driver.$(selector);
-    return el.isEnabled().catch(() => false);
+    // return el.isEnabled().catch(() => false);
+    return (await el.getAttribute('clickable').catch(() => 'false')) === 'true';
   }
+
 
   /**
    * The `hint` of whichever on-screen EditText currently has input focus, or
@@ -968,7 +971,18 @@ export class BaseScreen {
   async returnToThisApp(): Promise<void> {
     const appId = mobileConfig.capabilities['appium:appPackage'];
     await this.driver.execute('mobile: activateApp', { appId });
-    await this.driver.pause(3_000);
+    // await this.driver.pause(3_000);
+    await this.driver.waitUntil(async () => (await this.getForegroundPackage()) === appId,
+      {
+        timeout: 10000,
+        interval: 500,
+        timeoutMsg: `App ${appId} did not come to foreground`
+      }
+    );
+
+
+
+
   }
 
   // ==== Shared swipe-to-reveal-delete primitives ====
@@ -1005,24 +1019,36 @@ export class BaseScreen {
     await row.waitForDisplayed({ timeout: mobileConfig.timeouts.element });
     const loc = await row.getLocation();
     const size = await row.getSize();
-    if (!opts.slow) {
-      await this.swipe(loc.x + size.width - 10, loc.y + size.height / 2, loc.x + 10, loc.y + size.height / 2);
-      return;
-    }
-    await this.driver
-      .action('pointer', { parameters: { pointerType: 'touch' } })
-      .move({ x: loc.x + size.width - 15, y: loc.y + size.height / 2 })
-      .down()
-      .pause(300)
-      .move({ duration: 900, x: loc.x + 15, y: loc.y + size.height / 2 })
-      .pause(300)
-      .up()
-      .perform();
+    // if (!opts.slow) {
+    //   await this.swipe(loc.x + size.width - 10, loc.y + size.height / 2, loc.x + 10, loc.y + size.height / 2);
+    //   return;
+    // } 
+
+      await this.driver
+        .action('pointer', { parameters: { pointerType: 'touch' } })
+        .move({ x: loc.x + size.width - 15, y: loc.y + size.height / 2 })
+        .down()
+        .pause(300)
+        .move({ duration: 900, x: loc.x + 15, y: loc.y + size.height / 2 })
+        .pause(300)
+        .up()
+        .perform();
+  
+
+    // await this.driver.execute('mobile: swipeGesture', {
+    //   elementId: row.elementId,
+    //   direction: 'left',
+    //   percent: 0.9,
+    //   speed: 1000
+    // });
+
+
   }
+
 
   /** Whether the delete Button revealed by revealRowDelete() is showing. Unlabelled everywhere, so addressed as the row's own Button child. */
   async isRowDeleteIconVisible(rowSelector: string): Promise<boolean> {
-    return this.isVisible(`${rowSelector}/android.widget.Button`);
+    return await this.isVisible(`${rowSelector}/android.widget.Button`);
   }
 
   /**
@@ -1101,62 +1127,62 @@ export class BaseScreen {
     //   loc.y + size.height / 2
     // );
 
-//     await this.swipe(
-//   loc.x + size.width - 10,
-//   loc.y + size.height / 2,
-//   loc.x + 10,
-//   loc.y + size.height / 2
-// );
+    //     await this.swipe(
+    //   loc.x + size.width - 10,
+    //   loc.y + size.height / 2,
+    //   loc.x + 10,
+    //   loc.y + size.height / 2
+    // );
 
- const startX = loc.x + size.width - 20;
-const endX = loc.x + 50;
-const y = loc.y + size.height / 2;
+    const startX = loc.x + size.width - 20;
+    const endX = loc.x + 50;
+    const y = loc.y + size.height / 2;
 
-await this.driver.performActions([
-  {
-    type: 'pointer',
-    id: 'finger1',
-    parameters: { pointerType: 'touch' },
-    actions: [
+    await this.driver.performActions([
       {
-        type: 'pointerMove',
-        duration: 0,
-        x: startX,
-        y,
+        type: 'pointer',
+        id: 'finger1',
+        parameters: { pointerType: 'touch' },
+        actions: [
+          {
+            type: 'pointerMove',
+            duration: 0,
+            x: startX,
+            y,
+          },
+          {
+            type: 'pointerDown',
+            button: 0,
+          },
+          {
+            type: 'pause',
+            duration: 500,
+          },
+          {
+            type: 'pointerMove',
+            duration: 1200,
+            x: endX,
+            y,
+          },
+          {
+            type: 'pointerUp',
+            button: 0,
+          },
+        ],
       },
-      {
-        type: 'pointerDown',
-        button: 0,
-      },
-      {
-        type: 'pause',
-        duration: 500,
-      },
-      {
-        type: 'pointerMove',
-        duration: 1200,
-        x: endX,
-        y,
-      },
-      {
-        type: 'pointerUp',
-        button: 0,
-      },
-    ],
-  },
-]);
+    ]);
 
-await this.driver.releaseActions();
+    await this.driver.releaseActions();
 
 
     const deleteBtn = await this.driver.$(`${rowSelector}/android.widget.Button`);
-    await deleteBtn.waitForDisplayed({ timeout: 10000,});
+    await deleteBtn.waitForDisplayed({ timeout: 10000, });
     await deleteBtn.click();
     await this.tap(this.deleteButton);
   }
 
 
- 
+
 
 
   /**
@@ -1258,6 +1284,7 @@ await this.driver.releaseActions();
   protected readonly photoLabelPicker =
     '//android.widget.EditText/preceding::android.view.View[@clickable="true"][1]';
   protected readonly photoDescriptionField = '//android.widget.EditText';
+    readonly switchCamera = '//android.widget.ImageView';
 
   /** Whether the post-capture review screen is showing, with its retake/delete/attach controls. */
   async isPhotoReviewVisible(): Promise<{ review: boolean; retake: boolean; delete: boolean; attach: boolean }> {
@@ -1576,7 +1603,7 @@ await this.driver.releaseActions();
    */
   async getVisibleScreenText(): Promise<string> {
     const parts: string[] = [];
-    for (const e of [...(await this.driver.$$('//*[@content-desc!=""]'))]) {
+    for (const e of [...(await this.driver.$$('//*[@content-desc]'))]) {
       parts.push(((await e.getAttribute('content-desc')) ?? '').replace(/\n/g, ' | '));
     }
     return parts.join('  //  ');

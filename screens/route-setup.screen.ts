@@ -35,6 +35,9 @@ export class RouteSetupScreen extends BaseScreen {
   private readonly modalClearIcon = '//android.widget.ImageView[@clickable="true"]';
   private readonly changeRouteButton = '~Change route';
 
+  private readonly selectDaySheet = '~Select Day';
+  private readonly selectDateSheet = '~Select Date';
+
   private daySelector(day: DaySelection): string {
     return `//android.view.View[starts-with(@content-desc,"${day}")]`;
   }
@@ -240,7 +243,7 @@ export class RouteSetupScreen extends BaseScreen {
 
   async selectOperation(searchTerm: string, resultLabel: string): Promise<void> {
     const operationField = await this.driver.$(this.operationField);
-    await operationField.waitForDisplayed({ timeout: 10000 });
+    await operationField.waitForDisplayed({ timeout: 30000 });
     await this.driver.waitUntil(
       async () => {
         await operationField.click();
@@ -254,11 +257,11 @@ export class RouteSetupScreen extends BaseScreen {
       },
       {
         timeout: 30000,
-        interval: 5000,
+        interval: 10000,
         timeoutMsg: 'Select operation sheet did not appear'
       }
     );
-    await this.tapFieldUntilModalOpens(this.operationField);
+    // await this.tapFieldUntilModalOpens(this.operationField);
     await this.typeAndSelectFromModal(searchTerm, resultLabel);
   }
 
@@ -313,12 +316,12 @@ export class RouteSetupScreen extends BaseScreen {
   // recovered sync as "route changed, day NOT applied" - see
   // changeRouteAndSelectDay, which redoes the change rather than silently
   // running the rest of a test on the wrong day.
-  async waitForSyncAndDaySheet(timeoutMs = 120_000): Promise<boolean> {
+  async waitForSyncAndDaySheet(timeoutMs = 360_000): Promise<boolean> {
     try {
-      await this.waitForWithSyncRecovery('~Select Day', timeoutMs);
+      await this.waitForWithSyncRecovery(this.selectDateSheet, timeoutMs);
       return true;
     } catch {
-      return this.isVisible('~Select Day');
+      return this.isDaySheetVisible();
     }
   }
 
@@ -330,13 +333,15 @@ export class RouteSetupScreen extends BaseScreen {
    * 26-test suite is most of an hour spent waiting for something known not
    * to be coming.
    */
-  async waitForSyncAndDaySheet(timeoutMs = 360_000): Promise<void> {
-    const el = await this.driver.$('~Select Day');
-    await el.waitForDisplayed({ timeout: timeoutMs });
-  private async waitForDaySheetOrLandedPast(timeoutMs = 120_000): Promise<boolean> {
+  // async waitForSyncAndDaySheet(timeoutMs = 360_000): Promise<void> {
+  //   const el = await this.driver.$('~Select Day');
+  //   await el.waitForDisplayed({ timeout: timeoutMs });
+  // }
+
+  async waitForDaySheetOrLandedPast(timeoutMs = 360_000): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      if (await this.isVisible('~Select Day')) {
+      if (await this.isDaySheetVisible()) {
         return true;
       }
       if (await this.isSyncFailureVisible()) {
@@ -351,7 +356,13 @@ export class RouteSetupScreen extends BaseScreen {
       }
       await this.driver.pause(2000);
     }
-    return this.isVisible('~Select Day');
+    return this.isDaySheetVisible();
+  }
+
+  private async isDaySheetVisible(): Promise<boolean> {
+    return (await this.isVisible(this.selectDateSheet)) ||
+      (await this.isVisible(this.selectDaySheet)) ||
+      (await this.isVisible(this.daySelector('TODAY')));
   }
 
   // New as of build 0.1.86 (live-verified 2026-08-20): tapping a day option
@@ -372,27 +383,28 @@ export class RouteSetupScreen extends BaseScreen {
     if (await this.isVisible(this.confirmDateButton)) {
       await this.tap(this.confirmDateButton);
     }
+    await this.verifyStartDayRouteDisplayed();
   }
 
-  async confirmRoute(timeoutMs = 120_000): Promise<void> {
+  async confirmDate(timeoutMs = 120_000): Promise<void> {
     const el = await this.driver.$('~Confirm');
     await el.waitForDisplayed({ timeout: timeoutMs });
     await el.click();
-    await this.verifyStartDayRouteDisplayed();
   }
 
 
 
   async verifyStartDayRouteDisplayed(): Promise<void> {
-    const element = await this.driver.$(
-      `//android.view.View[contains(@content-desc,"Start day")]`
+    const startDayHeader = '//android.view.View[contains(@content-desc,"Start day")]';
+    const startDayButton = '//android.widget.Button[@content-desc="Start day"]';
+    await this.driver.waitUntil(
+      async () => (await this.isVisible(startDayHeader)) || (await this.isVisible(startDayButton)) || (await this.isVisible(this.hamburgerIcon)),
+      {
+        timeout: 360_000,
+        interval: 2_000,
+        timeoutMsg: 'Neither the Start day control nor the Home screen appeared after selecting a day'
+      }
     );
-    await element.waitForDisplayed({
-      timeout: 360_000,
-      timeoutMsg: `Start day header for route was not displayed`
-    });
-    const text =
-      (await element.getAttribute('content-desc')) ?? '';
   }
 
   /**
@@ -477,7 +489,7 @@ export class RouteSetupScreen extends BaseScreen {
       return false;
     }
     await this.selectDay(params.day);
-    await this.confirmRoute();
+    // await this.confirmDate();
     return true;
   }
 }

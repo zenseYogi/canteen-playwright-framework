@@ -2373,7 +2373,7 @@ test.describe('Start of Day - session, relaunch and per-LOB ad-hoc', () => {
     'SD-TC-018: an ad-hoc Coffee delivery opens its Deliveries screen',
     { tag: ['@StartOfDay-SD-TC-018'] },
     async ({ driver }) => {
-      test.skip(true, 'PARKED - awaiting Anthony on the BUG 918856 fee lines (see the note above)');
+      // test.skip(true, 'PARKED - awaiting Anthony on the BUG 918856 fee lines (see the note above)');
       test.setTimeout(900_000);
       const coffee = new CoffeeServiceScreen(driver);
 
@@ -2423,7 +2423,7 @@ test.describe('Start of Day - session, relaunch and per-LOB ad-hoc', () => {
     'SD-TC-018 (BUG 918856 family): ad-hoc Coffee delivery omits Delivery Fees and Fuel Adjustment',
     { tag: ['@StartOfDay-SD-TC-018'] },
     async ({ driver }) => {
-      test.skip(true, 'PARKED - awaiting Anthony on the BUG 918856 fee lines (see the note above)');
+      // test.skip(true, 'PARKED - awaiting Anthony on the BUG 918856 fee lines (see the note above)');
       test.setTimeout(900_000);
       test.fail();
       const coffee = new CoffeeServiceScreen(driver);

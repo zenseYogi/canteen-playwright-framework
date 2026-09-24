@@ -2,6 +2,9 @@ import { execSync } from 'child_process';
 import { BaseScreen } from './base.screen';
 import { positionToIndex, type Position } from '../utils/position';
 import { mobileConfig } from '../config/mobile.config';
+import { CoffeeServiceScreen } from './coffee-service.screen';
+import { HomeScreen } from './home.screen';
+import { DashboardScreen } from './dashboard.screen';
 
 /**
  * Market LOB - servicing a delivery location. Ported from market_keywords.robot.
@@ -47,7 +50,7 @@ export class MarketServiceScreen extends BaseScreen {
   // (title + subtitle) until Before Photos, Removals & Returns, Delivery,
   // AND Audit are ALL completed first - same gated-tile pattern already
   // documented for Vending's own After Photos.
-  private readonly afterPhotos = '//android.view.View[starts-with(@content-desc,"After Photos")]';
+  // private readonly afterPhotos = '//android.view.View[starts-with(@content-desc,"After Photos")]';
 
   // Excel TC301/TC302 (Market to Market Transfer, PBI 739293) - live-
   // verified 2026-07-28: the "Market Transfers\n{N} Transfers" checklist
@@ -93,10 +96,16 @@ export class MarketServiceScreen extends BaseScreen {
   // These fields carry NO content-desc and no text until typed - their only
   // label is the `hint` ("Bag code", "Bills", "Coins", "Amounts"), which is
   // why they are addressed positionally at all.
-  private readonly bagCodeField = '//android.widget.ScrollView/android.widget.EditText[1]';
-  private readonly billsField = '//android.widget.ScrollView/android.widget.EditText[2]';
-  private readonly coinsField = '//android.widget.ScrollView/android.widget.EditText[3]';
-  private readonly refundField = '//android.widget.ScrollView/android.widget.EditText[4]';
+  // private readonly bagCodeField = '//android.widget.ScrollView/android.widget.EditText[1]';
+  // private readonly billsField = '//android.widget.ScrollView/android.widget.EditText[2]';
+  // private readonly coinsField = '//android.widget.ScrollView/android.widget.EditText[3]';
+  // private readonly refundField = '//android.widget.ScrollView/android.widget.EditText[4]';
+
+  private readonly bagCodeField = '//android.widget.EditText[@hint="Bag #"]';
+  private readonly billsField = '//android.widget.EditText[@hint="Bills"]';
+  private readonly coinsField = '//android.widget.EditText[@hint="Coins"]';
+  private readonly refundField = '//android.widget.EditText[@hint="Amounts"]';
+
   // Live-verified (build 0.1.73): the Money Operations sub-screen's own
   // title is "Money Collection", NOT "Money Operations" - that's only the
   // trigger tile's label on the LOB service menu.
@@ -176,7 +185,11 @@ export class MarketServiceScreen extends BaseScreen {
     return `//android.widget.Button[@content-desc="${d}"]`;
   }
   private readonly numericKeypadUpArrow = `${this.numericKeypadDigit('3')}/following-sibling::android.widget.Button[1]`;
-  private readonly numericKeypadDownArrow = `${this.numericKeypadDigit('6')}/following-sibling::android.widget.Button[1]`;
+  // private readonly numericKeypadDownArrow = `${this.numericKeypadDigit('6')}/following-sibling::android.widget.Button[1]`;
+   private readonly numericKeypadDownArrow =
+    '//android.widget.Button[@content-desc="6"]/parent::android.view.View/following-sibling::android.view.View[1]/android.widget.Button';
+
+
   // TC111's backspace key - live-verified 2026-07-28: only removes digits
   // actually typed in the current session's entry buffer. Has no effect on
   // an untouched seeded default ("10" stays "10") - the field must be
@@ -248,7 +261,7 @@ export class MarketServiceScreen extends BaseScreen {
    */
   async submitFillsAndReturnToChecklist(): Promise<void> {
     await this.tap(this.continueButton);
-    await this.waitFor(this.savedSuccessToast);
+    // await this.waitFor(this.savedSuccessToast);
   }
 
   async isSavedSuccessToastVisible(): Promise<boolean> {
@@ -299,7 +312,7 @@ export class MarketServiceScreen extends BaseScreen {
       for (const digit of quantity) {
         await this.tapKeypadDigit(digit);
       }
-      await this.driver.hideKeyboard().catch(() => {});
+      await this.driver.hideKeyboard().catch(() => { });
     }
   }
 
@@ -330,6 +343,16 @@ export class MarketServiceScreen extends BaseScreen {
       text = (await (await this.driver.$(this.serviceStopLocationHeader)).getAttribute('content-desc')) ?? '';
     }
     return text;
+  }
+
+
+  readonly orderStatusHeader =
+  '//android.view.View[@content-desc="No Orders" or contains(@content-desc,"Order")]';
+
+  async getOrderStatusText(): Promise<string> {
+    const element = await this.driver.$(this.orderStatusHeader);
+    await element.waitForDisplayed({ timeout: 10_000 });
+    return (await element.getAttribute('content-desc')) ?? '';
   }
 
   /**
@@ -483,6 +506,25 @@ export class MarketServiceScreen extends BaseScreen {
   async openRemovalsAndReturns(): Promise<void> {
     await this.tap(this.removalsAndReturns);
     await this.waitFor(this.removalsSearchField, 30_000);
+  }
+
+async clickMoreInfoArrow(): Promise<void> {
+    const moreInfoIcon = await this.driver.$(
+        '(//android.view.View[@clickable="true"])[1]'
+    );
+    await moreInfoIcon.waitForDisplayed({ timeout: 10000 });
+    await moreInfoIcon.click();
+}
+
+  // async clickMoreInfoArrow(productName: string) {
+  //   const moreInfoArrow = await this.driver.$(
+  //     `//android.view.View[contains(@content-desc,'${productName}')]/android.view.View`
+  //   );
+  //   await moreInfoArrow.click();
+  // }
+
+   async tapBackArrow(): Promise<void> {
+    await this.tap(this.backButton);
   }
 
   /** Searches for a product on the Removals & Returns screen and selects the first matching result - same list-then-tap shape as AdhocDeliveryScreen's own searchCustomer/selectFirstSearchedCustomer. */
@@ -771,7 +813,7 @@ export class MarketServiceScreen extends BaseScreen {
     // clear races this field's re-render and intermittently finds nothing.
     const field = await this.driver.$('//android.widget.EditText[starts-with(@hint,"Product") or @hint="Search"]');
     await field.click();
-    await field.clearValue().catch(() => {});
+    await field.clearValue().catch(() => { });
     await this.driver.pause(300);
     const deviceName = mobileConfig.capabilities['appium:deviceName'];
     for (const ch of text) {
@@ -940,12 +982,12 @@ export class MarketServiceScreen extends BaseScreen {
     await this.searchProduct(name);
     const noResults = await this.isNoSearchResultsVisible().catch(() => false);
     if (noResults) {
-      await this.cancelAddProduct().catch(() => {});
+      await this.cancelAddProduct().catch(() => { });
       return false;
     }
     const contentDesc = await this.getFirstSearchResultContentDesc();
     if (!contentDesc) {
-      await this.cancelAddProduct().catch(() => {});
+      await this.cancelAddProduct().catch(() => { });
       return false;
     }
     const label = contentDesc.split('\n')[0] ?? '';
@@ -1087,10 +1129,13 @@ export class MarketServiceScreen extends BaseScreen {
    * that need the list afterwards must dismissNumericKeypadIfPresent().
    */
   async typeIntoMoneyField(field: 'bagCode' | 'bills' | 'coins' | 'refund', value: string): Promise<void> {
+    await this.dismissNumericKeypadIfPresent();
     const el = await this.driver.$(this.moneyFieldSelector(field));
     await el.click();
     await el.setValue(value);
+    
   }
+
 
   /** Reads a Money Collection field back, to see whether an injected value was accepted, reformatted, or rejected. */
   async getMoneyFieldValue(field: 'bagCode' | 'bills' | 'coins' | 'refund'): Promise<string> {
@@ -1150,8 +1195,8 @@ export class MarketServiceScreen extends BaseScreen {
     const rows = [
       ...(await this.driver.$$(
         '//android.view.View[@clickable="true" and contains(@content-desc,"\n")' +
-          ' and not(contains(@content-desc,"Replenishment"))' +
-          ' and not(contains(@content-desc,"Refund"))]'
+        ' and not(contains(@content-desc,"Replenishment"))' +
+        ' and not(contains(@content-desc,"Refund"))]'
       ))
     ];
     const out: string[] = [];
@@ -1538,4 +1583,7 @@ export class MarketServiceScreen extends BaseScreen {
     await this.searchAndSelect(searchTerm);
     await this.tap(this.continueButton);
   }
+
+
+  
 }

@@ -773,7 +773,7 @@ export class PrepTasksScreen extends BaseScreen {
     await this.waitFor(this.productCollectionTitle);
     await this.selectAllChecklistIcons(this.multipleCheckboxes);
     await this.tap(this.continueButton);
-    await this.capturePhotoIfPresent();
+    // await this.capturePhotoIfPresent();
 
     await this.waitFor(this.moneyOperations);
     await this.tap(this.moneyOperations);
