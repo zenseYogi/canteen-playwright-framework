@@ -19,7 +19,7 @@ import { BaseScreen } from './base.screen';
  * serviced through a separate client-facing app rather than Nexus itself.
  */
 export class EndDayScreen extends BaseScreen {
-  private readonly endDayMenuItem = '~End day';
+  private readonly endDayMenuItem = '~End Day';
   private readonly unusedKitsTitle = '~Unused kits';
   // TC001's gate isn't scoped to Market/Coffee/Vending delivery stops only -
   // live-verified 2026-08-05 (Route 10/TODAY) it also covers a Warehouse
@@ -128,7 +128,7 @@ export class EndDayScreen extends BaseScreen {
     // tapWhenSettled, not tap: the drawer reports its final bounds while still
     // sliding, so a click aimed there lands on the scrim and closes it again.
     await this.tapWhenSettled(this.endDayMenuItem);
-    await this.driver.waitUntil(async () => !(await this.isVisible('~Schedule overview')), {
+    await this.driver.waitUntil(async () => !(await this.isVisible('~Schedule Overview')), {
       timeout: 30_000,
       interval: 500,
       timeoutMsg: 'The navigation drawer did not close after tapping End day'
@@ -138,6 +138,12 @@ export class EndDayScreen extends BaseScreen {
   /** Whether End Day is showing the "Please finish the following" gate instead of Unused Kits - a stop (e.g. a Warehouse stop) still needs Service or No Service. */
   async isFinishServiceGateVisible(): Promise<boolean> {
     return this.isVisible(this.finishServiceGateTitle);
+  }
+
+
+
+  async hasCoffeeDeliveries(): Promise<boolean> {
+    return await this.isVisible('//*[@content-desc="Coffee"]');
   }
 
   /** Taps No Service on the finish-service gate screen and, if a reason sheet appears, fills a generic reason and confirms - mirrors the Skip stop sheet's own trigger/confirm label-reuse convention (see confirmSkipStop's note). */
@@ -182,38 +188,94 @@ export class EndDayScreen extends BaseScreen {
       .catch(() => undefined);
   }
 
-  private readonly noServiceSkipStopButton = '//android.widget.Button[@content-desc="Skip stop"]';
+  // private readonly noServiceSkipStopButton = '//android.widget.Button[@content-desc="Skip stop"]';
+  private readonly noServiceSkipStopButton = '//android.widget.Button[@content-desc="Save"]';
 
   async isUnusedKitsScreenVisible(): Promise<boolean> {
     return this.isVisible(this.unusedKitsTitle);
   }
 
-  async isSelectRoleScreenDisplayed(): Promise<boolean> {
-    try {
-      const screen = await this.driver.$(
-        '//android.view.View[@content-desc="Select Role"]'
+  async selectAllReturnToWarehouse(): Promise<void> {
+    const clicked = new Set<string>();
+
+    let stalledScrolls = 0;
+    let totalScrolls = 0;
+
+    for (let scroll = 0; scroll < 20 && stalledScrolls < 2; scroll++) {
+      const buttons = await this.driver.$$(
+        '//android.view.View[@content-desc="Return to warehouse"]'
       );
-      return await screen.isDisplayed();
-    } catch {
-      return false;
+
+      const countBefore = clicked.size;
+
+      for (const button of buttons) {
+        const id =
+          (await button.getAttribute('bounds')) ||
+          (await button.getAttribute('resource-id')) ||
+          `${await button.getLocation().then(l => `${l.x}-${l.y}`)}`;
+
+        if (!clicked.has(id)) {
+          await button.waitForDisplayed({ timeout: 5000 });
+          await button.click();
+          clicked.add(id);
+        }
+      }
+
+      stalledScrolls =
+        clicked.size === countBefore ? stalledScrolls + 1 : 0;
+
+      if (stalledScrolls < 2) {
+        await this.scrollDown({
+          left: 100,
+          top: 800,
+          width: 800,
+          height: 1200,
+          percent: 0.7,
+        });
+      }
+
+      totalScrolls++;
+    }
+
+    // Return to top
+    for (; totalScrolls > 0; totalScrolls--) {
+      await this.scrollUp({
+        left: 100,
+        top: 800,
+        width: 800,
+        height: 1200,
+        percent: 0.7,
+      });
     }
   }
 
+  async isSelectRoleScreenDisplayed(): Promise<boolean> {
+    // try {
+    //   const screen = this.driver.$(
+    //     '//android.view.View[@content-desc="Select Role"]'
+    //   );
+    //   return await screen.isDisplayed();
+    // } catch {
+    //   return false;
+    // }
+    return this.isVisible('//android.view.View[@content-desc="Select Role"]');
+  }
+
   async selectRole(roleName: string): Promise<void> {
-    const role = await this.driver.$(`~${roleName}`);
+    const role = this.driver.$(`~${roleName}`);
 
     await role.waitForDisplayed({
-        timeout: 10000,
-        timeoutMsg: `Role '${roleName}' was not displayed`
+      timeout: 10000,
+      timeoutMsg: `Role '${roleName}' was not displayed`
     });
 
     await role.click();
-}
+  }
 
 
   /** Excel TC002 - the count shown inline with the "Unused kits" title (should match the number of skipped/unused-kit stops). */
   async getUnusedKitsCount(): Promise<number> {
-    const el = await this.driver.$('//android.view.View[@content-desc="Unused kits"]/following-sibling::android.view.View');
+    const el = this.driver.$('//android.view.View[@content-desc="Unused kits"]/following-sibling::android.view.View');
     const text = (await el.getAttribute('content-desc')) ?? '';
     return parseInt(text, 10);
   }
@@ -230,7 +292,7 @@ export class EndDayScreen extends BaseScreen {
 
   async isMoneyBagReviewDisplayed(): Promise<boolean> {
     try {
-      const heading = await this.driver.$(
+      const heading = this.driver.$(
         '//android.view.View[contains(@content-desc,"Money Bag Review")]'
       );
       return await heading.isDisplayed();
@@ -282,7 +344,7 @@ export class EndDayScreen extends BaseScreen {
   private readonly syncCompletePopup =
     '//android.view.View[contains(@content-desc,"Route Data Sync Complete")]';
   private readonly closeButton = '//android.widget.Button[@content-desc="Close"]';
-  private readonly selectDayTitle = '~Select Day';
+  private readonly selectDayTitle = '~Select Date';
 
   // ---- Money Bag Review ----
   //
@@ -358,7 +420,7 @@ export class EndDayScreen extends BaseScreen {
 
   /** ED-TC-014 - the popup's full text, so its Date/Time lines can be asserted. */
   async getSyncCompletePopupText(): Promise<string> {
-    const el = await this.driver.$(this.syncCompletePopup);
+    const el = this.driver.$(this.syncCompletePopup);
     if (!(await el.isExisting().catch(() => false))) return '';
     return ((await el.getAttribute('content-desc')) ?? '').replace(/\n/g, ' | ');
   }
@@ -380,18 +442,55 @@ export class EndDayScreen extends BaseScreen {
     return this.isVisible(this.selectDayTitle);
   }
 
-  /** ED-TC-016 - the day options offered, with their positions so the layout can be described. */
-  async getSelectDayOptions(): Promise<{ label: string; x: number; y: number }[]> {
-    const out: { label: string; x: number; y: number }[] = [];
-    for (const el of [...(await this.driver.$$('//android.view.View[@clickable="true" and @content-desc!=""]'))]) {
-      const desc = ((await el.getAttribute('content-desc')) ?? '').replace(/\n/g, ' | ').trim();
-      if (!/(TODAY|YESTERDAY|TOMORROW)/.test(desc)) continue;
-      const loc = await el.getLocation();
-      out.push({ label: desc, x: loc.x, y: loc.y });
+  // /** ED-TC-016 - the day options offered, with their positions so the layout can be described. */
+  // // async getSelectDayOptions(): Promise<{ label: string; x: number; y: number }[]> {
+  // //   const out: { label: string; x: number; y: number }[] = [];
+  // //   for (const el of [...(this.driver.$$('//android.view.View[@clickable="true" and @content-desc!=""]'))]) {
+  // //     const desc = ((await el.getAttribute('content-desc')) ?? '').replace(/\n/g, ' | ').trim();
+  // //     if (!/(TODAY|YESTERDAY|TOMORROW)/.test(desc)) continue;
+  // //     const loc = await el.getLocation();
+  // //     out.push({ label: desc, x: loc.x, y: loc.y });
+  // //   }
+  // //   return out;
+  // // }
+
+  async getSelectDateOptions(): Promise<WebdriverIO.Element[]> {
+    const options = await this.driver.$$(
+      '//android.view.View[@clickable="true"]'
+    );
+    const dateOptions = [];
+    for (const option of options) {
+      const text = await option.getAttribute('content-desc');
+      if (
+        text &&
+        (text.includes('TODAY') ||
+          text.includes('YESTERDAY') ||
+          text.includes('TOMORROW'))
+      ) {
+        dateOptions.push(option);
+      }
     }
-    return out;
+    return dateOptions;
   }
 
+
+  async isTodayInMiddleOfDateSelector(): Promise<boolean> {
+  const todayOption = await this.driver.$(
+    '//android.view.View[contains(@content-desc,"TODAY")]'
+  );
+
+  await todayOption.waitForDisplayed();
+
+  const location = await todayOption.getLocation();
+  const size = await todayOption.getSize();
+
+  const { width: screenWidth } = await this.driver.getWindowSize();
+
+  const optionCenterX = location.x + size.width / 2;
+  const screenCenterX = screenWidth / 2;
+
+  return Math.abs(optionCenterX - screenCenterX) <= 50;
+}
 
   /**
    * ED-TC-013 - the Reports step's header (date + route) and the report
@@ -465,7 +564,7 @@ export class EndDayScreen extends BaseScreen {
 
   /** The Skip-stop sheet's own Reason field text - live-verified this defaults to "Serviced Using Client App" without any input needed. */
   async getSkipReasonText(): Promise<string> {
-    const el = await this.driver.$(this.skipStopReasonField);
+    const el = this.driver.$(this.skipStopReasonField);
     return (await el.getAttribute('content-desc')) ?? '';
   }
 

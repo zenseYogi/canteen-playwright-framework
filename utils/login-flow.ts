@@ -566,6 +566,7 @@ export async function loginToFreshStartDayRoute(
 ): Promise<void> {
   const prepTasks = new PrepTasksScreen(driver);
   await loginAndEnsureRoute(driver, { ...baseRoute, day: 'TODAY' }, loginId, password);
+  // await loginAndEnsureRoute(driver, { ...baseRoute, day: 'TODAY' }, loginId, password);
   await prepTasks.openFromHamburgerMenu();
   if (!(await prepTasks.isStartDayAlreadyComplete())) {
     return;

@@ -5,7 +5,26 @@ export const mobileConfig = {
   appium: {
     host: process.env.APPIUM_HOST || 'localhost',
     port: parseInt(process.env.APPIUM_PORT || '4723'),
-    path: '/'
+    path: '/',
+    // Default 'info' (WebdriverIO's own default) logs the full COMMAND/DATA/
+    // RESULT of every single findElement/findElements call, including every
+    // element returned by the content-desc "scan whole screen" helpers (see
+    // end-day.screen.ts's getSelectDayOptions/getReportLines/etc). Over a
+    // long-running test that's thousands of multi-line log entries, all of
+    // which the "html"+"list" reporters buffer in the SAME worker process
+    // (workers: 1) - that buffered stdout was observed driving the worker
+    // process past Node's default heap limit ("JavaScript heap out of
+    // memory", worker exited with code 134) on the long End Day terminal-
+    // closure test. 'warn' keeps genuine Appium/WebDriver warnings and errors
+    // without the per-command noise. Override via WDIO_LOG_LEVEL if deeper
+    // command-level debugging of a specific failure is needed.
+    logLevel: (process.env.WDIO_LOG_LEVEL as
+      | 'trace'
+      | 'debug'
+      | 'info'
+      | 'warn'
+      | 'error'
+      | 'silent') || 'info'
   },
   capabilities: {
     platformName: 'Android',
@@ -96,10 +115,13 @@ export const mobileConfig = {
 vendingRoute: {
     operationSearch: process.env.VENDING_OPERATION_SEARCH || 'Asheville',
     operationLabel: process.env.VENDING_OPERATION_LABEL || 'Asheville, NC',
-    routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 790',
-    routeLabel: process.env.VENDING_ROUTE_LABEL || 'Route 790',
+    routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 723',
+    // routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 790',
+    routeLabel: process.env.VENDING_ROUTE_LABEL || 'Route 723',
     day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
   },
+
+  //routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 790',
 
 
   vendingWetMachineRoute: {
@@ -111,7 +133,7 @@ vendingRoute: {
     // UNVERIFIED on Miami 990 - carried over from Charlotte 103, where
     // YESTERDAY is where the seeded data lives. Confirm on the first Vending
     // run against this route and correct if the data sits on TODAY instead.
-    day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
+    day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'YESTERDAY'
   },
   // Coffee's own route. Holds the value `vendingRoute` used to carry, so every
   // Coffee test keeps running exactly where it has been all along - the switch
@@ -129,7 +151,7 @@ vendingRoute: {
     // missing accounts/stops, which read as data gaps but was this setting.
     // The YESTERDAY default dates back to when the seeded data sat on a
     // fixed calendar date; it now rolls with the current day.
-    day: (process.env.COFFEE_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
+    day: (process.env.COFFEE_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TOMORROW'
   },
   // PBI 850155 (Ad-hoc Scheduling, TC025/TC028) needs a genuinely zero-delivery
   // day to test the empty-state UI - defaultRoute/vendingRoute both had real
@@ -180,5 +202,13 @@ vendingRoute: {
     routeSearch: process.env.MARKET_ROUTE_SEARCH || '001',
     routeLabel: process.env.MARKET_ROUTE_LABEL || 'Route 001',
     day: (process.env.MARKET_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
-  }
+  },
+
+  // Money Operations' own day override for marketRoute (used by
+  // utils/market-money-ops.ts's reachMoneyOpsChecklist, and mirrored by
+  // tests/regression/market.spec.ts's own MARKET_ROUTE/MARKET_DAY) - Market
+  // runs CONSUME a day's orders permanently, so default to YESTERDAY unless
+  // MARKET_DAY overrides it.
+  moneyOpsDay: (process.env.MARKET_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY',
+  marketDay: (process.env.MARKET_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
 };

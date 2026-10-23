@@ -8,8 +8,8 @@ export class PrepTasksScreen extends BaseScreen {
   // Same content-desc ("Prep tasks") on both the nav button and the screen
   // title - kept as distinct widget-typed xpaths, same reasoning as the
   // other nav-item-vs-title pairs across this port.
-  private readonly navMenuPrepTask = '//android.widget.Button[@content-desc="Prep tasks"]';
-  private readonly prepTasksTitle = '//android.view.View[@content-desc="Prep tasks"]';
+  private readonly navMenuPrepTask = '//android.widget.Button[@content-desc="Prep Tasks"]';
+  private readonly prepTasksTitle = '//android.view.View[@content-desc="Prep Tasks"]';
   // Ported from prep_tasks.yaml's title_start_day - what RF's "...opened from
   // dashboard" keyword waits on after HomeScreen.tapStartDay() is called.
   private readonly titleStartDay = '//android.view.View[starts-with(@content-desc, "Start day")]';
@@ -191,6 +191,15 @@ export class PrepTasksScreen extends BaseScreen {
 
   async confirmComplete(): Promise<void> {
     await this.tap(this.completeButton);
+  }
+
+  async clickFirstProduct(): Promise<string> {
+    const firstProduct = await this.driver.$('(//android.view.View[@clickable="true" and @content-desc])[1]');
+    await firstProduct.waitForDisplayed({ timeout: 10000 });
+    const productName =
+      (await firstProduct.getAttribute('content-desc'))?.split('\n')[0] ?? '';
+    await firstProduct.click();
+    return productName;
   }
 
   /** Skip is identically shaped across all four prep-task sub-screens. */
@@ -609,7 +618,7 @@ export class PrepTasksScreen extends BaseScreen {
     }
     throw new Error(
       'closeCategoryChecklist: the category checklist sheet is still open after a scrim tap and a BACK press - ' +
-        'the Product Collection Continue button never came back into the tree'
+      'the Product Collection Continue button never came back into the tree'
     );
   }
 
@@ -716,7 +725,7 @@ export class PrepTasksScreen extends BaseScreen {
       //     timeoutMsg: 'Start Day button did not become enabled'
       //   }
       // );
-    }else{
+    } else {
       await this.tap(this.startDayButton);
     }
     await new DashboardScreen(this.driver).isPendingActionTabVisible();
@@ -784,10 +793,12 @@ export class PrepTasksScreen extends BaseScreen {
     await this.selectAllChecklistIcons(this.multipleCheckboxes);
     await this.tap(this.continueButton);
 
-    await this.waitFor(this.checks);
-    await this.tap(this.checks);
-    await this.setChecklistIconState(this.safetyCheckCompletedCheckbox, true);
-    await this.tap(this.continueButton);
+    if(await this.isVisible(this.checks)){
+      await this.waitFor(this.checks);
+      await this.tap(this.checks);
+      await this.setChecklistIconState(this.safetyCheckCompletedCheckbox, true);
+      await this.tap(this.continueButton);
+    }
 
     await this.tap(this.startDayButton);
   }

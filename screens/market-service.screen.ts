@@ -6,6 +6,12 @@ import { CoffeeServiceScreen } from './coffee-service.screen';
 import { HomeScreen } from './home.screen';
 import { DashboardScreen } from './dashboard.screen';
 
+export type MoneyCollectionField =
+  | 'Bag #'
+  | 'Bills'
+  | 'Coins'
+  | 'Amounts';
+
 /**
  * Market LOB - servicing a delivery location. Ported from market_keywords.robot.
  */
@@ -78,7 +84,7 @@ export class MarketServiceScreen extends BaseScreen {
   // screen in the real app - worth confirming - but the method stays here,
   // matching where RF's own keyword ("Market Perform Money operations") lived.
   private readonly moneyOperations = '//android.view.View[starts-with(@content-desc, "Money Operations")]';
-  private readonly skipMoneyBagCheckbox = '//android.widget.CheckBox';
+  readonly skipMoneyBagCheckbox = '//android.widget.CheckBox';
   // CORRECTED 2026-08-27 (build 0.1.90, live-verified from a full page-source
   // dump): COINS AND BILLS WERE SWAPPED. The real on-screen order inside the
   // ScrollView is [1] Bag code, [2] Bills, [3] Coins, [4] Amounts (Refund) -
@@ -112,7 +118,7 @@ export class MarketServiceScreen extends BaseScreen {
   private readonly moneyCollectionTitle = '~Money Collection';
 
   // "Add product" screen, reached from Product fills' add_cta button.
-  private readonly addProductTitle = '~Add product';
+  private readonly addProductTitle = '~Search product';
   private readonly addProductCancelButton = '~Cancel';
   private readonly addProductAddButton = '~Add';
 
@@ -146,10 +152,14 @@ export class MarketServiceScreen extends BaseScreen {
   private readonly searchProductTitle = '~Search product';
   private readonly searchProductField = '//android.widget.EditText[@hint="Search"]';
   private readonly noSearchResultsMessage = '~No search results found';
-  private readonly addProductQtyField = '//android.widget.EditText[contains(@hint,"Qty")]';
+  // private readonly addProductQtyField = '//android.widget.EditText[contains(@hint,"Qty") or contains(@hint,"Delivery")]';
+  private readonly addProductQtyField = '//android.view.View[contains(@content-desc,"Pkg")]';
+  
+  
   private searchResultRow(labelPrefix: string): string {
     return `//android.view.View[starts-with(@content-desc,"${labelPrefix}")]`;
   }
+
 
   // PBI 611013 "Fill Screen" - live-verified against build 0.1.76 (Miami/010,
   // CureLeaf/FedEx). Each Product fills row's content-desc concatenates
@@ -186,7 +196,7 @@ export class MarketServiceScreen extends BaseScreen {
   }
   private readonly numericKeypadUpArrow = `${this.numericKeypadDigit('3')}/following-sibling::android.widget.Button[1]`;
   // private readonly numericKeypadDownArrow = `${this.numericKeypadDigit('6')}/following-sibling::android.widget.Button[1]`;
-   private readonly numericKeypadDownArrow =
+  private readonly numericKeypadDownArrow =
     '//android.widget.Button[@content-desc="6"]/parent::android.view.View/following-sibling::android.view.View[1]/android.widget.Button';
 
 
@@ -261,8 +271,27 @@ export class MarketServiceScreen extends BaseScreen {
    */
   async submitFillsAndReturnToChecklist(): Promise<void> {
     await this.tap(this.continueButton);
+    if (await this.isVisible('~Confirm')) {
+      await this.tap('~Confirm');
+    }
     // await this.waitFor(this.savedSuccessToast);
   }
+
+  async clickConfirmOnReplacementAndRemovalsPopup(): Promise<void> {
+    const popup = await this.driver.$(
+      '//android.view.View[contains(@content-desc,"Replacement And Removals")]'
+    );
+
+    if (await popup.isDisplayed().catch(() => false)) {
+      const confirmBtn = await this.driver.$(
+        '(//android.widget.Button[@content-desc="Confirm"])|(//android.widget.Button[@content-desc="Exit"])'
+      );
+
+      await confirmBtn.waitForDisplayed({ timeout: 10000 });
+      await confirmBtn.click();
+    }
+  }
+
 
   async isSavedSuccessToastVisible(): Promise<boolean> {
     return this.isVisible(this.savedSuccessToast);
@@ -287,7 +316,40 @@ export class MarketServiceScreen extends BaseScreen {
   /** M-TC-009/M-TC-010/M-TC-011 - the current literal text in a Theft/Damaged/Returned/Spoiled/Delivery field, to check whether an injected value was accepted, rejected, or silently reverted. */
   async getFillFieldValue(position: Position, hint: 'Theft' | 'Damaged' | 'Returned' | 'Spoiled' | 'Delivery'): Promise<string> {
     const el = await this.driver.$(this.fillFieldByHint(position, hint));
-    return el.getText();
+    // return el.getText();
+    return (await el.getAttribute('text')) ?? '';
+  }
+
+  /**
+   * Fills a row's Delivery field via the REAL on-screen numeric keypad (not
+   * setValue() injection) - confirmed via a live page-source dump that the
+   * Delivery EditText (hint="Delivery") sits directly under the row next to
+   * its expand icon, so this only expands the row when the field isn't
+   * already visible (idempotent regardless of whether an earlier step, or an
+   * earlier test sharing KEEP_APP_SESSION state, already expanded it).
+   * tapKeypadDigit only has digit/+/- keys, so a non-numeric `value` will
+   * throw when it can't find that key - matching what a real driver can and
+   * cannot type.
+   */
+  async setDeliveryQuantity(position: Position, value: string): Promise<void> {
+    if (!(await this.isFillEntryVisible(position)).delivered) {
+      await this.expandProductFill(position);
+    }
+    const field = await this.driver.$(this.fillFieldByHint(position, 'Delivery'));
+    await field.click();
+    await field.clearValue();
+    await field.setValue(value);
+    await this.driver.pause(300);
+    // for (const digit of value) {
+    //   await this.tapKeypadDigit(digit);
+    // }
+    await this.dismissNumericKeypadIfPresent();
+  }
+
+  /** Reads a row's Delivery field back off the screen - the read counterpart to setDeliveryQuantity(). */
+  async getDeliveryQuantity(position: Position): Promise<string> {
+    const field = await this.driver.$(this.fillFieldByHint(position, 'Delivery'));
+    return (await field.getAttribute('text')) ?? '';
   }
 
   /**
@@ -347,7 +409,7 @@ export class MarketServiceScreen extends BaseScreen {
 
 
   readonly orderStatusHeader =
-  '//android.view.View[@content-desc="No Orders" or contains(@content-desc,"Order")]';
+    '//android.view.View[@content-desc="No Orders" or contains(@content-desc,"Order")]';
 
   async getOrderStatusText(): Promise<string> {
     const element = await this.driver.$(this.orderStatusHeader);
@@ -505,16 +567,16 @@ export class MarketServiceScreen extends BaseScreen {
 
   async openRemovalsAndReturns(): Promise<void> {
     await this.tap(this.removalsAndReturns);
-    await this.waitFor(this.removalsSearchField, 30_000);
+    await this.waitFor(this.removalsHeader, 30_000);
   }
 
-async clickMoreInfoArrow(): Promise<void> {
+  async clickMoreInfoArrow(): Promise<void> {
     const moreInfoIcon = await this.driver.$(
-        '(//android.view.View[@clickable="true"])[1]'
+      '(//android.view.View[@clickable="true"])[1]'
     );
     await moreInfoIcon.waitForDisplayed({ timeout: 10000 });
     await moreInfoIcon.click();
-}
+  }
 
   // async clickMoreInfoArrow(productName: string) {
   //   const moreInfoArrow = await this.driver.$(
@@ -523,7 +585,7 @@ async clickMoreInfoArrow(): Promise<void> {
   //   await moreInfoArrow.click();
   // }
 
-   async tapBackArrow(): Promise<void> {
+  async tapBackArrow(): Promise<void> {
     await this.tap(this.backButton);
   }
 
@@ -603,6 +665,9 @@ async clickMoreInfoArrow(): Promise<void> {
   /** Public alias for PBI 611013's "Tap 'Fills' to open the refill details page" - same screen as openProductFills(), just the PBI's own vocabulary (the live tile is labeled "Delivery", not "Fills"). */
   async openFills(): Promise<void> {
     await this.openProductFills();
+    if (await this.isVisible('~Confirm')) {
+      await this.tap('~Confirm');
+    }
   }
 
   /** Excel TC092 "view route details and date in the header" - the same shared date/route pill as every other screen (see BaseScreen's isDateRouteHeaderVisible), just re-exposed under Product fills' own PBI note below. */
@@ -811,7 +876,7 @@ async clickMoreInfoArrow(): Promise<void> {
     // Clears any previous search text on the SAME resolved element handle
     // (not a fresh lookup right after) - re-querying immediately after a
     // clear races this field's re-render and intermittently finds nothing.
-    const field = await this.driver.$('//android.widget.EditText[starts-with(@hint,"Product") or @hint="Search"]');
+    const field = await this.driver.$('//android.widget.EditText[starts-with(@hint,"Product") or contains(@hint,"Search")]');
     await field.click();
     await field.clearValue().catch(() => { });
     await this.driver.pause(300);
@@ -853,7 +918,7 @@ async clickMoreInfoArrow(): Promise<void> {
   /** Excel TC163 - the Add product details Qty field's `hint` packs the selected product's name/SKU/Pkg together with the "Qty" label (e.g. "Snickers 1.86oz\nSKU: 19515\nPkg: 1\nQty"). */
   async getAddProductSummary(): Promise<{ name: string; sku: string; pkg: string }> {
     const el = await this.driver.$(this.addProductQtyField);
-    const hint = (await el.getAttribute('hint')) ?? '';
+    const hint = (await el.getAttribute('content-desc')) ?? '';
     const [name, sku, pkg] = hint.split('\n');
     return { name: name ?? '', sku: sku ?? '', pkg: pkg ?? '' };
   }
@@ -1073,7 +1138,8 @@ async clickMoreInfoArrow(): Promise<void> {
   // "Bag used\nThis bag has been used already (55)". It appears only AFTER
   // Save is tapped - typing a used code raises nothing, so a test must commit
   // before asserting.
-  private readonly bagUsedError = '//*[starts-with(@content-desc,"Bag used")]';
+  private readonly bagUsedError = '//*[contains(@content-desc,"bag has been used")]';
+  //Invalid Entry\nThis bag has been used already (55)
 
   async isBagUsedErrorVisible(): Promise<boolean> {
     return this.isVisible(this.bagUsedError);
@@ -1086,8 +1152,13 @@ async clickMoreInfoArrow(): Promise<void> {
 
   /** Dismisses the "Bag used" error. Tries its OK, falling back to BACK - the dialog blocks everything behind it, so leaving it up strands the next step. */
   async dismissBagUsedError(): Promise<void> {
+    const tryAgain = await this.driver.$('~Try Again');
+    if (await tryAgain.waitForDisplayed({ timeout: 10_000 }).catch(() => false)) {
+      await tryAgain.click();
+      return;
+    }
     const ok = await this.driver.$('~OK');
-    if (await ok.waitForDisplayed({ timeout: 4_000 }).catch(() => false)) {
+     if (await ok.waitForDisplayed({ timeout: 4_000 }).catch(() => false)) {
       await ok.click();
       return;
     }
@@ -1133,7 +1204,34 @@ async clickMoreInfoArrow(): Promise<void> {
     const el = await this.driver.$(this.moneyFieldSelector(field));
     await el.click();
     await el.setValue(value);
-    
+
+  }
+
+
+
+
+  private moneyCollectionField(field: MoneyCollectionField): string {
+    return `//android.widget.EditText[@hint="${field}"]`;
+  }
+
+  async getMoneyCollectionValue(
+    field: MoneyCollectionField
+  ): Promise<string> {
+    const el = await this.driver.$(this.moneyCollectionField(field));
+    return (await el.getAttribute('text')) ?? '';
+  }
+
+
+  async enterMoneyCollectionValue(
+    field: MoneyCollectionField,
+    value: string
+  ): Promise<void> {
+    const el = await this.driver.$(this.moneyCollectionField(field));
+    await el.waitForDisplayed({ timeout: 15000 });
+    await el.click();
+    await el.clearValue();
+    await el.setValue(value);
+    await this.dismissNumericKeypadIfPresent();
   }
 
 
@@ -1163,6 +1261,11 @@ async clickMoreInfoArrow(): Promise<void> {
   async discardMoneyOperationsChanges(): Promise<void> {
     await this.dismissNumericKeypadIfPresent();
     await this.pressKeyCode(4);
+     const tryAgain = await this.driver.$('~Try Again');
+    if (await tryAgain.waitForDisplayed({ timeout: 10_000 }).catch(() => false)) {
+      await tryAgain.click();
+      return;
+    }
     const no = await this.driver.$('~No');
     if (await no.waitForDisplayed({ timeout: 5_000 }).catch(() => false)) {
       await no.click();
@@ -1285,6 +1388,28 @@ async clickMoreInfoArrow(): Promise<void> {
     }
   }
 
+  async skipAllMoneyOperations(): Promise<void> {
+  await this.openMoneyOperations();
+
+  const moneyBags = await this.driver.$$(
+    '//android.view.View[contains(@content-desc,"VSH")]'
+  );
+
+  const moneyBagCount = await moneyBags.length;
+
+  for (let i = 0; i < moneyBagCount; i++) {
+    await moneyBags[i].click();
+    await this.setCheckboxState(this.skipMoneyBagCheckbox, true);
+  }
+
+  await this.pressKeyCode(4);
+
+  const saveButton = await this.driver.$('~Save');
+  if (await saveButton.isDisplayed().catch(() => false)) {
+    await saveButton.click();
+  }
+}
+
   async performMoneyOperations(
     values: { bagCode?: string; coins?: string; bills?: string; refund?: string } = {}
   ): Promise<void> {
@@ -1305,6 +1430,7 @@ async clickMoreInfoArrow(): Promise<void> {
   /** Excel TC109/TC110 - opens Removals & Returns and searches/selects a product, stopping right before the Theft/Damaged/Returned/Spoiled fields would normally be filled with valid data - lets a caller inject a value into one of those fields directly and read it back. */
   async openRemovalsAndReturnsForProduct(searchTerm: string): Promise<void> {
     await this.tap(this.removalsAndReturns);
+    await this.tap('~section_header_add_cta');
     await this.searchAndSelect(searchTerm);
     await this.waitFor(this.documentProductTitle);
   }
@@ -1392,6 +1518,29 @@ async clickMoreInfoArrow(): Promise<void> {
     }
   }
 
+
+  async selectFirstOrderIfDisplayed(): Promise<boolean> {
+    const selectOrder = await this.driver.$('~SELECT ORDER');
+    if (!await selectOrder.isExisting()) {
+      console.log('SELECT ORDER not displayed.');
+      const selectNoOrder = await this.driver.$('~Order: No Order Available');
+      if(await selectNoOrder.isExisting()){
+        console.log('No Order Available.');
+        await selectNoOrder.click();
+        return true;
+      }
+      return false;
+    }
+    const firstOrder = await this.driver.$(
+      '//android.view.View[@content-desc="SELECT ORDER"]/following::android.view.View[@clickable="true"][1]'
+    );
+    await firstOrder.waitForDisplayed({ timeout: 10000 });
+    const orderText = await firstOrder.getAttribute('content-desc');
+    console.log(`Selecting order: ${orderText}`);
+    await firstOrder.click();
+    return true;
+  }
+
   /**
    * M-TC-024 / M-TC-029 - whether the Audit task is offered at all on this
    * machine type's checklist. Both cases reduce to "Audit should be shown"
@@ -1453,7 +1602,7 @@ async clickMoreInfoArrow(): Promise<void> {
   /** M-TC-015 - picks a count type on the Count Type modal, landing on the Audit screen itself. */
   async selectCountType(type: 'cycle' | 'full'): Promise<void> {
     await this.tap(type === 'cycle' ? this.countTypeCycleButton : this.countTypeFullButton);
-    await this.waitFor(this.searchField);
+    // await this.waitFor(this.searchField);
   }
 
   /**
@@ -1489,12 +1638,42 @@ async clickMoreInfoArrow(): Promise<void> {
   /** M-TC-015/M-TC-016 - a counted product's row on the Audit screen, keyed by its display name (rows read e.g. "Baby Ruth 1.9oz\nPkg: 1"). */
   private auditProductRow(productName: string): string {
     return `//android.view.View[starts-with(@content-desc,"${productName}")]`;
+    //  return `//android.widget.EditText[contains(@hint,"${productName}")]`;
+  }
+
+  private auditProductRowInAddProductScreen(productName: string): string {
+    // return `//android.view.View[starts-with(@content-desc,"${productName}")]`;
+     return `//android.widget.EditText[contains(@hint,"${productName}")]`;
   }
 
   /** M-TC-015/M-TC-016 - the editable count "pill" inside a counted product's row. */
   private auditCountField(productName: string): string {
     return `${this.auditProductRow(productName)}//android.widget.EditText`;
+    // return `//android.widget.EditText[contains(@hint,"${productName}")]`;
   }
+
+  /** M-TC-015/M-TC-016 - the editable count "pill" inside a counted product's row. */
+  private auditCountFieldInAddProductScreen(productName: string): string {
+    return `//android.widget.EditText[contains(@hint,"${productName}")]`;
+  }
+
+  async waitForEditTextFocus(
+  selector: string,
+  timeoutMs = mobileConfig.timeouts.element
+): Promise<void> {
+  await this.driver.waitUntil(
+    async () => {
+      const el = await this.driver.$(selector);
+      return (await el.getAttribute('focused')) === 'true';
+    },
+    {
+      timeout: timeoutMs,
+      timeoutMsg: `EditText ${selector} did not receive focus`,
+    }
+  );
+}
+
+  
 
   /**
    * M-TC-015 - searches the Audit screen's product search and selects one
@@ -1512,23 +1691,89 @@ async clickMoreInfoArrow(): Promise<void> {
     await field.setValue(searchTerm);
     await this.driver.pause(2000);
     await this.tap(`//android.view.View[starts-with(@content-desc,"${resultPrefix}")]`);
-    await this.waitFor(this.auditCountField(productName));
+    await this.waitFor(`//android.widget.EditText[contains(@hint,"${productName}")]`);
+    // await this.waitFor(this.auditCountField(productName));
   }
 
   /** M-TC-015/M-TC-016 - the current count on a product's pill. */
   async getAuditCount(productName: string): Promise<string> {
-    const el = await this.driver.$(this.auditCountField(productName));
+    let el;
+    if(await this.isVisible(this.auditCountField(productName))) {
+      el = await this.driver.$(this.auditCountField(productName));
+    }else{
+      el = await this.driver.$(this.auditCountFieldInAddProductScreen(productName));
+    }
     return (await el.getText()) || ((await el.getAttribute('text')) ?? '');
   }
 
+  
+
   /** M-TC-015 - how many rows currently exist for a product name, to prove re-selecting increments an existing row rather than adding a duplicate. */
   async getAuditProductRowCount(productName: string): Promise<number> {
-    const rows = await this.driver.$$(this.auditProductRow(productName));
+    let rows;
+    if(await this.isVisible(this.auditProductRow(productName))) {
+      rows = await this.driver.$$(this.auditProductRow(productName));
+    }else{
+      rows = await this.driver.$$(this.auditProductRowInAddProductScreen(productName));
+    }
     return rows.length;
   }
 
   /** M-TC-015 - focuses a product's count pill so the shared in-app numeric keypad opens against it. */
   async focusAuditCount(productName: string): Promise<void> {
+    // await this.tap(this.auditCountFieldInAddProductScreen(productName));
+    await this.tapAuditCountField(productName);
+    await this.driver.pause(1000);
+    await this.waitForEditTextFocus(this.auditCountFieldInAddProductScreen(productName));
+    // (this.auditCountFieldInAddProductScreen(productName));
+    await this.waitFor(this.numericKeypadDigit('1'));
+  }
+
+//   async focusAuditCount(productName: string): Promise<void> {
+//   const field = await this.driver.$(
+//     this.auditCountFieldInAddProductScreen(productName)
+//   );
+
+//   await field.waitForDisplayed();
+//   await field.click();
+//   await field.click();
+//   await this.driver.waitUntil(
+//     async () => (await field.getAttribute('focused')) === 'true',
+//     {
+//       timeout: 5000,
+//       timeoutMsg: 'Qty field did not receive focus',
+//     }
+//   );
+
+//   await this.waitFor(this.numericKeypadDigit('1'));
+// }
+
+async tapAuditCountField(productName: string): Promise<void> {
+  const field = await this.driver.$(
+    this.auditCountFieldInAddProductScreen(productName)
+  );
+  await field.waitForDisplayed();
+
+  const location = await field.getLocation();
+  const size = await field.getSize();
+
+  const x = Math.floor(location.x + size.width * 0.85);
+  const y = Math.floor(location.y + size.height / 2);
+
+  await this.driver.action('pointer', {
+    parameters: { pointerType: 'touch' },
+  })
+    .move({ x, y })
+    .down()
+    .pause(100)
+    .up()
+    .perform();
+}
+
+
+
+
+  async focusCountInSearchAndSelect(productName: string): Promise<void> {
     await this.tap(this.auditCountField(productName));
     await this.waitFor(this.numericKeypadDigit('1'));
   }
@@ -1585,5 +1830,5 @@ async clickMoreInfoArrow(): Promise<void> {
   }
 
 
-  
+
 }

@@ -66,6 +66,7 @@ test.describe('Truck Stock - Truck Returns', () => {
       expect(await menu.isUserNameDisplayed()).toBe(true);
       expect(await menu.isSecurityFunctionsDisplayed()).toBe(true);
       expect(await menu.hasSecurityPermissions()).toBe(true);
+      await menu.scrollDown();
       expect(await menu.isLastSyncDisplayed()).toBe(true);
       expect(await menu.hasLastSyncValue()).toBe(true);
     });
@@ -76,7 +77,6 @@ test.describe('Truck Stock - Truck Returns', () => {
 
 
 
-  
 
   test('Truck Returns - Route Shopping, Driver searches or scans products in Route Shopping',
     { tag: ['@Menu-TC006', '@Menu-TC007'] },
@@ -105,8 +105,8 @@ test.describe('Truck Stock - Truck Returns', () => {
       'Driver searches or scans products in Route Shopping',
       async () => {
         expect(await menu.isRouteShoppingTitleDisplayed()).toBe(true);
-        expect(await menu.isWarehouseDetailsDisplayed()).toBe
-        expect(await menu.verifyProductQuantity(productName, 'x1')).toBe(true);
+        expect(await menu.isWarehouseDetailsDisplayed()).toBe(true);
+        expect(await menu.verifyProductQuantity(productName, 'qty: 1')).toBe(true);
 
       }
     );
@@ -116,7 +116,7 @@ test.describe('Truck Stock - Truck Returns', () => {
       async () => {
         expect(await menu.isRouteShoppingTitleDisplayed()).toBe(true);
         expect(await menu.isWarehouseDetailsDisplayed()).toBe(true);
-        expect(await menu.verifyProductQuantity(productName, 'x1')).toBe(true);
+        expect(await menu.verifyProductQuantity(productName, 'qty: 1')).toBe(true);
 
       }
     );
@@ -272,16 +272,82 @@ test.describe('Menu - Route to Route Transfers', () => {
         expect(capped).toBe('599');
       });
 
-      await test.step('confirming via the checkmark keeps the capped value', async () => {
+    //   await test.step('confirming via the checkmark keeps the capped value', async () => {
+    //     await transfers.confirmQty();
+    //     expect(await transfers.getQtyValue()).toBe('599');
+    //     await menu.tap('~Done');
+    //     // await transfers.closeRtrDetails();
+    //     await menu.openProductDetails(routeLabel);
+    //     await menu.verifyRouteTransferTotalProducts(routeLabel, 1);
+    //     await menu.verifyRouteTransferProduct(routeLabel, product, 599);
+
+    //     await menu.openProductDetails(routeLabel);
+    //     await transfers.openRtrDetails(routeLabel);
+    //     await menu.swipeAndDelete(menu.recordByHint(product));
+    //     await menu.tapBackArrow();
+    //     // await transfers.pressKeyCode(4);
+    //     // await transfers.deleteRoute('coffee', 'routeToRoute', routeLabel);
+    //   });
+
+    //   await test.step('Market search returns expected product', async () => {
+    //     await transfers.tap('~Market');
+    //     await transfers.openSelectRouteSheet();
+    //     routeLabel = await transfers.selectFirstAvailableRoute();
+    //     // expect(await transfers.isRouteCardVisibleWithProductCount(routeLabel, 0)).toBe(true);
+    //     // await transfers.openRtrDetails(routeLabel);
+    //     await transfers.searchAndSelect('chips');
+    //     const product = await menu.getProductName();
+    //     await transfers.confirmQty();
+    //     // await transfers.pressKeyCode(4);
+    //     expect(product).toBeTruthy();
+    //     await transfers.confirmQty();
+    //     await menu.openProductDetails(routeLabel);
+    //     await menu.verifyRouteTransferTotalProducts(routeLabel, 1);
+    //     await menu.verifyRouteTransferProduct(routeLabel, product, 1);
+
+    //     await menu.openProductDetails(routeLabel);
+    //     await transfers.openRtrDetails(routeLabel);
+    //     await menu.swipeAndDelete(menu.recordByHint(product));
+    //     await menu.tapBackArrow();
+
+    //   });
+
+    //   await test.step('Vending search returns expected product', async () => {
+    //     await transfers.tap('~Vending');
+    //     await transfers.openSelectRouteSheet();
+    //     routeLabel = await transfers.selectFirstAvailableRoute();
+    //     // expect(await transfers.isRouteCardVisibleWithProductCount(routeLabel, 0)).toBe(true);
+    //     // await transfers.openRtrDetails(routeLabel);
+    //     await transfers.searchAndSelect('can');
+    //     const product = await menu.getProductName();
+    //     await transfers.confirmQty();
+    //     expect(product).toBeTruthy();
+    //     await transfers.confirmQty();
+    //     await menu.openProductDetails(routeLabel);
+    //     await menu.verifyRouteTransferTotalProducts(routeLabel, 1);
+    //     await menu.verifyRouteTransferProduct(routeLabel, product, 1);
+
+
+    //     await menu.openProductDetails(routeLabel);
+    //     await transfers.openRtrDetails(routeLabel);
+    //     await menu.swipeAndDelete(menu.recordByHint(product));
+    //     await menu.tapBackArrow();
+    //   });
+    // });
+
+
+     await test.step('confirming via the checkmark keeps the capped value', async () => {
         await transfers.confirmQty();
         expect(await transfers.getQtyValue()).toBe('599');
         await transfers.closeRtrDetails();
-        await menu.openProductDetails(routeLabel);
+        // await menu.openProductDetails(routeLabel);
+         await menu.expandProductDetails(routeLabel);
         await menu.verifyRouteTransferTotalProducts(routeLabel, 1);
         await menu.verifyRouteTransferProduct(routeLabel, product, 599);
 
+         await menu.expandProductDetails(routeLabel);
         await menu.openProductDetails(routeLabel);
-        await transfers.openRtrDetails(routeLabel);
+        // await transfers.openRtrDetails(routeLabel);
         await menu.swipeAndDelete(menu.recordByHint(product));
         await menu.tapBackArrow();
         // await transfers.pressKeyCode(4);
@@ -300,16 +366,22 @@ test.describe('Menu - Route to Route Transfers', () => {
         // await transfers.pressKeyCode(4);
         expect(product).toBeTruthy();
         await transfers.confirmQty();
-        await menu.openProductDetails(routeLabel);
+        // await menu.openProductDetails(routeLabel);
         await menu.verifyRouteTransferTotalProducts(routeLabel, 1);
+        await menu.expandProductDetails(routeLabel);
         await menu.verifyRouteTransferProduct(routeLabel, product, 1);
+        await menu.expandProductDetails(routeLabel);
 
         await menu.openProductDetails(routeLabel);
-        await transfers.openRtrDetails(routeLabel);
+        // await transfers.openRtrDetails(routeLabel);
         await menu.swipeAndDelete(menu.recordByHint(product));
         await menu.tapBackArrow();
 
       });
+
+
+
+
 
       await test.step('Vending search returns expected product', async () => {
         await transfers.tap('~Vending');
@@ -322,13 +394,15 @@ test.describe('Menu - Route to Route Transfers', () => {
         await transfers.confirmQty();
         expect(product).toBeTruthy();
         await transfers.confirmQty();
-        await menu.openProductDetails(routeLabel);
+        await menu.expandProductDetails(routeLabel);
+        // await menu.openProductDetails(routeLabel);
         await menu.verifyRouteTransferTotalProducts(routeLabel, 1);
         await menu.verifyRouteTransferProduct(routeLabel, product, 1);
 
+        await menu.expandProductDetails(routeLabel);
 
         await menu.openProductDetails(routeLabel);
-        await transfers.openRtrDetails(routeLabel);
+        // await transfers.openRtrDetails(routeLabel);
         await menu.swipeAndDelete(menu.recordByHint(product));
         await menu.tapBackArrow();
       });
@@ -345,7 +419,7 @@ test.describe('Menu - Route to Warehouse Transfers', () => {
   //   await new HomeScreen(driver).returnToHome().catch(() => { });
   // });
 
-  test.only(
+  test(
     'Search and scan in transfer workflows [Transfers - Route to Warehouse]',
     { tag: ['@Menu-TC014', '@Menu-TC015', '@Menu-TC016', '@Menu-TC017'] },
     async ({ driver }) => {
@@ -373,9 +447,11 @@ test.describe('Menu - Route to Warehouse Transfers', () => {
         expect(icons.hamburger).toBe(true);
         expect(icons.plus).toBe(true);
         await transfers.tap('~Route to Warehouse');
-        expect.soft(await transfers.isEmptyStateMessageVisible()).toBe(true);
-        // await transfers.openSelectRouteSheet();
-        await transfers.tap(transfers.addProductButton);
+        // expect.soft(await transfers.isEmptyStateMessageVisible()).toBe(true);
+        // // // await transfers.openSelectRouteSheet();
+        // // await transfers.tap(transfers.addProductButton);
+
+        await menu.openProductDetails(warehouseName);
 
         // // expect(await transfers.isSelectRouteSheetVisible()).toBe(true);
         // // expect(await transfers.isAnyRouteOptionVisible()).toBe(true);
@@ -415,12 +491,16 @@ test.describe('Menu - Route to Warehouse Transfers', () => {
         await transfers.confirmQty();
         expect(await transfers.getQtyValue()).toBe('599');
         await transfers.closeRtrDetails();
-        await menu.openProductDetails(warehouseName);
+        // await menu.tap('Done');
+        // await menu.openProductDetails(warehouseName);
         await menu.verifyRouteTransferTotalProducts(warehouseName, 1);
+        await menu.expandProductDetails(warehouseName);
         await menu.verifyRouteTransferProduct(warehouseName, product, 599);
-
+        await menu.expandProductDetails(warehouseName);
+        // await menu.openProductDetails(warehouseName);
+        // await menu.openProductDetails("Total Products");
         await menu.openProductDetails(warehouseName);
-        await transfers.openRtrDetails(warehouseName);
+        // await transfers.openRtrDetails("Total Products");
         await menu.swipeAndDelete(menu.recordByHint(product));
         await menu.tapBackArrow();
 
@@ -436,8 +516,9 @@ test.describe('Menu - Route to Warehouse Transfers', () => {
         await transfers.tap('~Market');
         await transfers.tap('~Route to Warehouse');
 
-        expect(await transfers.isEmptyStateMessageVisible()).toBe(true);
-        await transfers.tap(transfers.addProductButton);
+        // expect(await transfers.isEmptyStateMessageVisible()).toBe(true);
+        // await transfers.tap(transfers.addProductButton);
+         await menu.openProductDetails(warehouseName);
 
         // // await transfers.openSelectRouteSheet();
         // // routeLabel = await transfers.selectFirstAvailableRoute();
@@ -449,12 +530,14 @@ test.describe('Menu - Route to Warehouse Transfers', () => {
         // await transfers.pressKeyCode(4);
         expect(product).toBeTruthy();
         await transfers.confirmQty();
-        await menu.openProductDetails(warehouseName);
+        // await menu.openProductDetails(warehouseName);
+         await menu.expandProductDetails(warehouseName);
         await menu.verifyRouteTransferTotalProducts(warehouseName, 1);
         await menu.verifyRouteTransferProduct(warehouseName, product, 1);
+         await menu.expandProductDetails(warehouseName);
 
         await menu.openProductDetails(warehouseName);
-        await transfers.openRtrDetails(warehouseName);
+        // await transfers.openRtrDetails(warehouseName);
         await menu.swipeAndDelete(menu.recordByHint(product));
         await menu.tapBackArrow();
       });
@@ -467,24 +550,27 @@ test.describe('Menu - Route to Warehouse Transfers', () => {
         await transfers.tap('~Vending');
         await transfers.tap('~Route to Warehouse');
 
-        expect(await transfers.isEmptyStateMessageVisible()).toBe(true);
-        await transfers.tap(transfers.addProductButton);
+        // expect(await transfers.isEmptyStateMessageVisible()).toBe(true);
+        // await transfers.tap(transfers.addProductButton);
 
         // // await transfers.openSelectRouteSheet();
         // // routeLabel = await transfers.selectFirstAvailableRoute();
         // expect(await transfers.isRouteCardVisibleWithProductCount(warehouseName, 0)).toBe(true);
         // await transfers.openRtrDetails(warehouseName);
+        await menu.openProductDetails(warehouseName);
         await transfers.searchAndSelect('can');
         const product = await menu.getProductName();
         await transfers.confirmQty();
         expect(product).toBeTruthy();
         await transfers.confirmQty();
-        await menu.openProductDetails(warehouseName);
+        // await menu.openProductDetails(warehouseName);
+        await menu.expandProductDetails(warehouseName);
         await menu.verifyRouteTransferTotalProducts(warehouseName, 1);
         await menu.verifyRouteTransferProduct(warehouseName, product, 1);
+         await menu.expandProductDetails(warehouseName);
 
         await menu.openProductDetails(warehouseName);
-        await transfers.openRtrDetails(warehouseName);
+        // await transfers.openRtrDetails(warehouseName);
         await menu.swipeAndDelete(menu.recordByHint(product));
         await menu.tapBackArrow();
 

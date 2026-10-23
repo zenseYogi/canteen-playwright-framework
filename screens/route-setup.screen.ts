@@ -19,8 +19,8 @@ export type DaySelection = 'TODAY' | 'YESTERDAY' | 'TOMORROW';
 export class RouteSetupScreen extends BaseScreen {
   private readonly settingsMenuItem = '~Settings, Collapsed';
   private readonly settingsExpandedMarker = '~Settings, Expanded';
-  private readonly routeSetupMenuItem = '~Route setup';
-  private readonly screenTitle = '~Route setup';
+  private readonly routeSetupMenuItem = '~Route Setup';
+  private readonly screenTitle = '~Route Setup';
   // private readonly operationField = '(//android.view.View[@clickable="true"])[1]';
   private readonly operationField = '//android.view.View[contains(@hint,"Operation")]';
   //android.widget.EditText[contains(@hint,"Add product")]

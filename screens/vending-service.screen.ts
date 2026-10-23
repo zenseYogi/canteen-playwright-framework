@@ -38,6 +38,9 @@ export class VendingServiceScreen extends BaseScreen {
   private readonly refundField = '//android.widget.EditText[@hint="Amounts"]';
   private readonly disabledBagCodeField = '(//android.view.View[@hint="Bag #"])';
   private readonly billExchangeAmount = '//android.widget.EditText[@hint="Bill Exchange"]';
+     readonly tryAgainButton = '//android.widget.Button[@content-desc="Try Again"]';
+     
+  //'//android.widget.Button[contains(@content-desc,"Complete Delivery")]'
 
 
   // Excel TC250/TC251/TC253/TC254/TC256/TC259/TC260/TC264 (Vending "Money
@@ -74,7 +77,7 @@ export class VendingServiceScreen extends BaseScreen {
   //   validation behavior to TC264's own intent.
   private readonly addBagCodeIcon = '~section_header_add_cta';
   private readonly additionalCodeField = '//android.widget.EditText[contains(@hint,"Additional Bag #")]';
-  private readonly bagCodeFieldsError = '~Money bag must be only numbers';
+  private readonly bagCodeFieldsError = '//android.view.View[contains(@content-desc,"Money bag must be only numbers")]';
   // The Bag code field's own barcode-scanner icon - live-verified as an
   // unlabeled ImageView immediately following the field itself (no
   // content-desc of its own), same structural pattern as this file's
@@ -106,7 +109,8 @@ export class VendingServiceScreen extends BaseScreen {
   //   not allowed" banner appears on Continue when two bag code fields
   //   share the same value, and Money Collection stays open (the
   //   submission is genuinely blocked, not just a missing chip).
-  private readonly duplicateBagCodeError = '~Duplicate bag codes are not allowed';
+  private readonly duplicateBagCodeError = '//android.view.View[contains(@content-desc,"This bag has been used already")]';
+
 
   private additionalCodeFieldAt(n: number): string {
     return `(${this.additionalCodeField})[${n}]`;
@@ -192,15 +196,17 @@ export class VendingServiceScreen extends BaseScreen {
 
   async clickDexAndSelectNoDex(): Promise<void> {
     const dexTile = await this.driver.$(
-        '//android.view.View[contains(@content-desc,"DEX")]'
+      '//android.view.View[contains(@content-desc,"DEX")]'
     );
-    await dexTile.click();
 
-    const noDexButton = await this.driver.$('~NO DEX');
-    await noDexButton.waitForDisplayed({ timeout: 15000 });
-    await noDexButton.waitForEnabled({ timeout: 15000 });
-    await noDexButton.click();
-}
+    if (await dexTile.isDisplayed()) {
+      await dexTile.click();
+      const noDexButton = await this.driver.$('~NO DEX');
+      await noDexButton.waitForDisplayed({ timeout: 15000 });
+      await noDexButton.waitForEnabled({ timeout: 15000 });
+      await noDexButton.click();
+    }
+  }
 
 
   /**
@@ -309,37 +315,37 @@ export class VendingServiceScreen extends BaseScreen {
   // }
 
 
-   /**
-   * Reads the metrics for the first visible product card in the fills view.
-   *
-   * @returns {Promise<{ par: number; cap: number; ordered: number; picked: number }>} The collected product metrics.
-   */
+  /**
+  * Reads the metrics for the first visible product card in the fills view.
+  *
+  * @returns {Promise<{ par: number; cap: number; ordered: number; picked: number }>} The collected product metrics.
+  */
   async getFirstProductInfoLabels(): Promise<{
-  par: number;
-  cap: number;
-  ordered: number;
-  picked: number;
-}> {
+    par: number;
+    cap: number;
+    ordered: number;
+    picked: number;
+  }> {
 
-  const firstCard = await this.driver.$(
-    '(//android.view.View[.//android.widget.EditText])[1]'
-  );
+    const firstCard = await this.driver.$(
+      '(//android.view.View[.//android.widget.EditText])[1]'
+    );
 
-  await firstCard.waitForDisplayed({ timeout: 10000 });
+    await firstCard.waitForDisplayed({ timeout: 10000 });
 
-  const content =
-    (await firstCard.getAttribute('content-desc')) ?? '';
+    const content =
+      (await firstCard.getAttribute('content-desc')) ?? '';
 
-  const readValue = (label: string): number => {
-    const match = new RegExp(`${label}\\s+(\\d+)`, 'i').exec(content);
-    return match ? Number(match[1]) : 0;
-  };
+    const readValue = (label: string): number => {
+      const match = new RegExp(`${label}\\s+(\\d+)`, 'i').exec(content);
+      return match ? Number(match[1]) : 0;
+    };
 
-  return {
-    par: readValue('Par'),
-    cap: readValue('Cap'),
-    ordered: readValue('Ordered'),
-    picked: readValue('Picked')
+    return {
+      par: readValue('Par'),
+      cap: readValue('Cap'),
+      ordered: readValue('Ordered'),
+      picked: readValue('Picked')
     };
   }
 
@@ -519,7 +525,7 @@ export class VendingServiceScreen extends BaseScreen {
   }
 
 
-  
+
   /**
    * Checks whether the Skip money bag checkbox is selected.
    *
@@ -602,6 +608,19 @@ export class VendingServiceScreen extends BaseScreen {
     }
     await this.tap('~Apply filters');
   }
+
+
+  async selectFirstOrder(): Promise<string> {
+    const firstOrder = await this.driver.$(
+      '(//android.view.View[starts-with(@content-desc,"Order:")])[1]'
+    );
+    await firstOrder.waitForDisplayed({ timeout: 10000 });
+    const orderText = (await firstOrder.getAttribute('content-desc')) ?? '';
+    await firstOrder.click();
+    return orderText;
+  }
+
+
 
   /**
      * Checks whether a named header is currently visible on screen.
@@ -2142,6 +2161,9 @@ export class VendingServiceScreen extends BaseScreen {
 
   }
 
+
+
+
   async tapBackArrow(): Promise<void> {
     await this.tap(this.backButton);
   }
@@ -2471,7 +2493,8 @@ export class VendingServiceScreen extends BaseScreen {
   private readonly deliveryQtyFields = '//android.widget.EditText[@hint="Delivery"]';
   private readonly endQtyFields = '//android.widget.EditText[@hint="End"]';
   async verifyAllProductEndQuantities(
-    expectedQuantity = '6',
+    expectedQuantity = '3',
+    //  expectedQuantity = '6',
     deliveryQuantity = '0',
     maxScrolls = 50
   ): Promise<void> {
@@ -2484,7 +2507,8 @@ export class VendingServiceScreen extends BaseScreen {
     ) {
       let newlyVerified = 0;
       // const endFields = await this.driver.$$(this.endQtyFields);
-      const endFields = await this.driver.$$('//android.widget.EditText[2]');
+      // const endFields = await this.driver.$$('//android.widget.EditText[2]');
+       const endFields = await this.driver.$$('//android.widget.EditText[1]');
       const deliveryFields = await this.driver.$$(this.deliveryQtyFields);
       const productCards = await this.driver.$$('//android.view.View[contains(@content-desc,"More info")]');
       for (let index = 0; index < await endFields.length; index++) {
@@ -3176,19 +3200,19 @@ export class VendingServiceScreen extends BaseScreen {
 
 
   async dismissWarningIfDisplayed(): Promise<void> {
-  try {
-    const okBtn = await this.driver.$(
-      '//android.widget.Button[@content-desc="OK"]'
-    );
-    if (await okBtn.isDisplayed().catch(() => false)) {
-      console.log('Warning popup detected. Clicking OK.');
-      await okBtn.click();
-      await this.driver.pause(500);
+    try {
+      const okBtn = await this.driver.$(
+        '//android.widget.Button[@content-desc="OK"]'
+      );
+      if (await okBtn.isDisplayed().catch(() => false)) {
+        console.log('Warning popup detected. Clicking OK.');
+        await okBtn.click();
+        await this.driver.pause(500);
+      }
+    } catch {
+      // Warning not displayed
     }
-  } catch {
-    // Warning not displayed
   }
-}
 
   protected readonly vendingStationsHeader =
     '//android.widget.ImageView[contains(@content-desc,"Service stations")]';

@@ -35,7 +35,7 @@ export class DashboardScreen extends BaseScreen {
   // ("market\n1 Service stations "), matching coffee/vending's convention -
   // the capitalized version was simply wrong, not a real quirk.
   private readonly marketLob = '//android.widget.ImageView[contains(@content-desc,"market")]';
-  private readonly coffeeLob = '//android.widget.ImageView[contains(@content-desc,"coffee")]';
+  private readonly coffeeLob = '//android.widget.ImageView[contains(@content-desc,"Coffee")]';
   private readonly vendingLob = '//android.widget.ImageView[contains(@content-desc,"vending")]';
 
   private lobSelector(lob: Lob): string {
@@ -401,48 +401,150 @@ export class DashboardScreen extends BaseScreen {
    * serviced. Returns false rather than throwing when the stop genuinely is
    * not on the schedule, so callers can treat that as "does not qualify".
    */
-  async scrollToAndClickLocationByName(name: string, maxScrolls = 30): Promise<boolean> {
-    // NOT the tab-anchored following-sibling path clickLocationByName() uses:
-    // the "Pending action" header itself scrolls out of the accessibility tree
-    // as soon as the list moves, so that path can never match a scrolled-to
-    // row. Live-confirmed 2026-08-25. A plain clickable+content-desc match is
-    // what actually resolves; stop names are distinctive enough to be safe.
-    const rowFor = (_tab: string) => `//*[@clickable="true" and @content-desc="${name}"]`;
-    for (const tab of ['Pending action', 'Completed'] as const) {
-      const tabCount = await this.tabCount(tab).catch(() => -1);
-      if (tabCount === 0) {
+  // async scrollToAndClickLocationByName(name: string, maxScrolls = 30): Promise<boolean> {
+  //   // NOT the tab-anchored following-sibling path clickLocationByName() uses:
+  //   // the "Pending action" header itself scrolls out of the accessibility tree
+  //   // as soon as the list moves, so that path can never match a scrolled-to
+  //   // row. Live-confirmed 2026-08-25. A plain clickable+content-desc match is
+  //   // what actually resolves; stop names are distinctive enough to be safe.
+  //   // const rowFor = (_tab: string) => `//*[@clickable="true" and @content-desc="${name}"]`;
+  //   const rowFor = (_tab: string) =>
+  // `//android.widget.ImageView[@content-desc="${name}"]`;
+  //   for (const tab of ['Pending action', 'Completed'] as const) {
+  //     const tabCount = await this.tabCount(tab).catch(() => -1);
+  //     if (tabCount === 0) {
+  //       continue;
+  //     }
+  //     await this.tap(`//android.view.View[contains(@content-desc,"${tab}")]`);
+  //     await this.driver.pause(300);
+  //     let scrolls = 0;
+  //     for (let i = 0; i < maxScrolls; i++) {
+  //       if (await this.isVisible(rowFor(tab))) {
+  //         // tap() alone intermittently no-ops here: the row is reported
+  //         // displayed/clickable right after the scroll gesture returns, but
+  //         // the list can still be settling from fling momentum, so a plain
+  //         // click can land while the row is mid-animation and miss - same
+  //         // failure shape documented on tapWhenSettled() for the nav
+  //         // drawer. tapWhenSettled() waits for the row's bounds to stop
+  //         // moving before clicking, which is exactly what this needs.
+
+  //         // await this.tapWhenSettled(rowFor(tab));
+  //         await this.tap(rowFor(tab));
+  //         return true;
+  //       }
+  //       const canScrollFurther = await this.driver.executeScript('mobile: scrollGesture', [
+  //         { left: 100, top: 600, width: 800, height: 1200, direction: 'down', percent: 0.8 }
+  //       ]) as boolean;
+  //       scrolls++;
+  //       if (!canScrollFurther) {
+  //         break;
+  //       }
+  //       await this.driver.pause(1000);
+  //     }
+  //     // Restore the list to the top before trying the other tab - Home's own
+  //     // "Deliveries" title scrolls off, and returnToHome() waits on it.
+  //     for (let i = 0; i < scrolls; i++) {
+  //       const canScrollFurther = await this.driver.executeScript('mobile: scrollGesture', [
+  //         { left: 100, top: 600, width: 800, height: 1200, direction: 'up', percent: 1.0 }
+  //       ]) as boolean;
+  //       if (!canScrollFurther) {
+  //         break;
+  //       }
+  //     }
+  //   }
+  //   return false;
+  // }
+
+
+
+  async scrollToAndClickLocationByName(
+  name: string,
+  maxScrolls = 30
+): Promise<boolean> {
+
+  const rowSelector = `//android.widget.ImageView[@content-desc="${name}"]`;
+  for (const tab of ['Pending action', 'Completed'] as const) {
+    const tabCount = await this.tabCount(tab).catch(() => -1);
+    if (tabCount === 0) {
+      continue;
+    }
+    await this.tap(
+      `//android.view.View[contains(@content-desc,"${tab}")]`
+    );
+
+    await this.driver.pause(1000);
+
+    let scrolls = 0;
+    let stalls = 0;
+
+    for (let i = 0; i < maxScrolls; i++) {
+
+      if (await this.isVisible(rowSelector)) {
+        await this.tap(rowSelector);
+        return true;
+      }
+
+      const canScrollFurther = await this.driver.executeScript(
+        'mobile: scrollGesture',
+        [{
+          left: 100,
+          top: 600,
+          width: 800,
+          height: 1200,
+          direction: 'down',
+          percent: 0.8
+        }]
+      ) as boolean;
+
+      scrolls++;
+
+      if (!canScrollFurther) {
+        stalls++;
+
+        if (stalls >= 2) {
+          break;
+        }
+
+        // give compose a chance to settle/render
+        await this.driver.pause(500);
         continue;
       }
-      await this.tap(`//android.view.View[contains(@content-desc,"${tab}")]`);
+
+      // successful scroll resets stall count
+      stalls = 0;
+
       await this.driver.pause(300);
-      let scrolls = 0;
-      for (let i = 0; i < maxScrolls; i++) {
-        if (await this.isVisible(rowFor(tab))) {
-          await this.tap(rowFor(tab));
-          return true;
-        }
-        const canScrollFurther = await this.driver.executeScript('mobile: scrollGesture', [
-          { left: 100, top: 600, width: 800, height: 1200, direction: 'down', percent: 0.8 }
-        ]) as boolean;
-        scrolls++;
-        if (!canScrollFurther) {
-          break;
-        }
-        await this.driver.pause(250);
-      }
-      // Restore the list to the top before trying the other tab - Home's own
-      // "Deliveries" title scrolls off, and returnToHome() waits on it.
-      for (let i = 0; i < scrolls; i++) {
-        const canScrollFurther = await this.driver.executeScript('mobile: scrollGesture', [
-          { left: 100, top: 600, width: 800, height: 1200, direction: 'up', percent: 1.0 }
-        ]) as boolean;
-        if (!canScrollFurther) {
-          break;
-        }
+    }
+
+    // restore list position
+    for (let i = 0; i < scrolls; i++) {
+      const canScrollFurther = await this.driver.executeScript(
+        'mobile: scrollGesture',
+        [{
+          left: 100,
+          top: 600,
+          width: 800,
+          height: 1200,
+          direction: 'up',
+          percent: 1.0
+        }]
+      ) as boolean;
+
+      if (!canScrollFurther) {
+        break;
       }
     }
-    return false;
   }
+
+  return false;
+}
+
+
+
+
+
+
+
 
   /** Market TC001 "view the list of market stops" - same row locator as clickLocationByName(), without tapping it. */
   async isLocationVisible(name: string): Promise<boolean> {

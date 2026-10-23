@@ -39,7 +39,7 @@ export class BaseScreen {
   // read as enabled. Scoped to the Button class specifically to avoid that.
   protected readonly skipPhotoModalTitle = '~Add supporting photo';
   // protected readonly afterPhotos = '~After Photos';
-    protected readonly afterPhotos = '//android.view.View[contains(@content-desc,"After Photos")]';
+  protected readonly afterPhotos = '//android.view.View[contains(@content-desc,"After Photos")]';
   protected readonly skipPhotoButton = '//android.widget.Button[@content-desc="Skip photo"]';
   // CORRECTED (live-verified 2026-07-28, Market's own equivalent flow):
   // once the field has been typed into and cleared once, its `hint`
@@ -98,6 +98,8 @@ export class BaseScreen {
   // common.yaml's Removals & Returns trigger + its four input fields - a true
   // common_keywords.robot keyword, shared by every LOB.
   protected readonly removalsAndReturns = '//android.view.View[starts-with(@content-desc,"Removals & Returns")]';
+  protected readonly removalsHeader = '//android.view.View[contains(@content-desc,"Removals")]';
+  
   protected readonly documentProductTitle = '~Document product';
   protected readonly removalsSpoiledField = '//android.widget.EditText[1]';
   protected readonly removalsDamagedField = '//android.widget.EditText[2]';
@@ -509,6 +511,21 @@ export class BaseScreen {
 
   async tapFilterChip(labelPrefix: string): Promise<void> {
     await this.tap(this.filterChipSelector(labelPrefix));
+  }
+
+  async selectFirstFilterChip(): Promise<string> {
+    const firstChip = await this.driver.$(
+      '(//android.widget.Button[@clickable="true" and contains(@content-desc,"(")])[1]'
+    );
+    await firstChip.waitForDisplayed({ timeout: 10000 });
+    const chipText = await firstChip.getAttribute('content-desc');
+    if (!chipText) {
+      throw new Error('Filter chip text not found');
+    }
+    // Remove quantity count, e.g. "CANDY (30)" -> "CANDY"
+    const chipName = chipText.replace(/\s*\(\d+\)\s*$/, '').trim();
+    await firstChip.click();
+    return chipName;
   }
 
   async isFilterChipVisible(labelPrefix: string): Promise<boolean> {
@@ -950,7 +967,7 @@ export class BaseScreen {
     await this.driver.execute('mobile: terminateApp', { appId });
     await this.driver.pause(1_500);
     await this.driver.execute('mobile: activateApp', { appId });
-    await this.driver.pause(4_000);
+    await this.driver.pause(9_000);
   }
 
   /** C-TC-045 - the package currently in the foreground. Used to detect the app handing off to an EXTERNAL app. */
@@ -1024,16 +1041,16 @@ export class BaseScreen {
     //   return;
     // } 
 
-      await this.driver
-        .action('pointer', { parameters: { pointerType: 'touch' } })
-        .move({ x: loc.x + size.width - 15, y: loc.y + size.height / 2 })
-        .down()
-        .pause(300)
-        .move({ duration: 900, x: loc.x + 15, y: loc.y + size.height / 2 })
-        .pause(300)
-        .up()
-        .perform();
-  
+    await this.driver
+      .action('pointer', { parameters: { pointerType: 'touch' } })
+      .move({ x: loc.x + size.width - 15, y: loc.y + size.height / 2 })
+      .down()
+      .pause(300)
+      .move({ duration: 900, x: loc.x + 15, y: loc.y + size.height / 2 })
+      .pause(300)
+      .up()
+      .perform();
+
 
     // await this.driver.execute('mobile: swipeGesture', {
     //   elementId: row.elementId,
@@ -1284,7 +1301,7 @@ export class BaseScreen {
   protected readonly photoLabelPicker =
     '//android.widget.EditText/preceding::android.view.View[@clickable="true"][1]';
   protected readonly photoDescriptionField = '//android.widget.EditText';
-    readonly switchCamera = '//android.widget.ImageView';
+  readonly switchCamera = '//android.widget.ImageView';
 
   /** Whether the post-capture review screen is showing, with its retake/delete/attach controls. */
   async isPhotoReviewVisible(): Promise<{ review: boolean; retake: boolean; delete: boolean; attach: boolean }> {
@@ -1789,6 +1806,8 @@ export class BaseScreen {
     values: { spoiled?: string; damaged?: string; theft?: string; truckReturns?: string } = {}
   ): Promise<void> {
     await this.tap(this.removalsAndReturns);
+    await this.tap(this.addProductButton);
+    await this.driver.pause(1000);
     await this.searchAndSelect(searchTerm);
     await this.waitFor(this.documentProductTitle);
     await this.fillRemovalsField(this.removalsSpoiledField, values.spoiled ?? '0');

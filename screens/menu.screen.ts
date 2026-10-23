@@ -51,7 +51,7 @@ export class MenuScreen extends BaseScreen {
 
 
   private readonly deviceInfoHeader =
-    '//android.view.View[@content-desc="Device information"]';
+    '//android.view.View[@content-desc="Device Information"]';
 
   private readonly userLabel =
     '//android.view.View[@content-desc="User"]';
@@ -98,7 +98,7 @@ export class MenuScreen extends BaseScreen {
     '//android.view.View[contains(@content-desc,"Settings")]';
 
   private readonly deviceInfoMenu =
-    '//android.widget.Button[@content-desc="Device info"]';
+    '//android.widget.Button[@content-desc="Device Info"]';
 
   /**
    * Reads the current user name from the device information screen.
@@ -245,9 +245,9 @@ export class MenuScreen extends BaseScreen {
     await deviceInfo.waitForDisplayed({ timeout: 10000 });
     await deviceInfo.click();
 
-    await this.driver.$(
-      '//android.view.View[@content-desc="Device information"]'
-    ).waitForDisplayed({ timeout: 10000 });
+    await this.driver.$(this.deviceInfoHeader).waitForDisplayed({ timeout: 10000 });
+
+    
   }
 
   /**
@@ -727,6 +727,15 @@ export class MenuScreen extends BaseScreen {
     expect(contentDesc).toContain(expectedText);
   }
 
+  async expandProductDetails(routeName: string): Promise<void> {
+    // const icon = await this.driver.$(`//android.view.View[contains(@content-desc,"${routeName}")]`);
+    const icon = await this.driver.$(`//android.view.View[contains(@content-desc,"${routeName}")]/android.view.View`
+    );
+    await icon.waitForDisplayed({ timeout: 10000 });
+    await icon.click();
+  }
+
+  // const productDetailsIcon = `//android.view.View[contains(@content-desc,"${routeName}")]/android.view.View`
 
   /**
    * Opens the product details drawer for the provided route card.
@@ -735,8 +744,9 @@ export class MenuScreen extends BaseScreen {
    * @returns {Promise<void>} Resolves once the details panel is opened.
    */
   async openProductDetails(routeName: string): Promise<void> {
-    const icon = await this.driver.$(`//android.view.View[contains(@content-desc,"${routeName}")]/android.view.View`
-    );
+    const icon = await this.driver.$(`//android.view.View[contains(@content-desc,"${routeName}")]`);
+    // const icon = await this.driver.$(`//android.view.View[contains(@content-desc,"${routeName}")]/android.view.View`
+    // );
     await icon.waitForDisplayed({ timeout: 10000 });
     await icon.click();
   }
@@ -763,7 +773,7 @@ export class MenuScreen extends BaseScreen {
   }
 
 
-  protected readonly routeSetupMenu = '~Route setup';
+  protected readonly routeSetupMenu = '~Route Setup';
   protected readonly routeWarehouseHeader =
     '//android.view.View[contains(@content-desc,",")]';
   /**
@@ -818,7 +828,7 @@ export class MenuScreen extends BaseScreen {
   }
 
 
-  protected readonly routeSetupHeader = '//android.view.View[@content-desc="Route setup"]';
+  protected readonly routeSetupHeader = '//android.view.View[@content-desc="Route Setup"]';
 
   /**
    * Checks whether the Route setup header is currently visible.
@@ -1210,7 +1220,7 @@ export class MenuScreen extends BaseScreen {
       productName
     );
     expect(details).toContain(productName);
-    expect(details).toContain(`x${quantity}`);
+    expect(details).toContain(`qty: ${quantity}`);
   }
 
 
@@ -1393,7 +1403,7 @@ export class MenuScreen extends BaseScreen {
       throw new Error(`returnToHome: no screen with the hamburger menu appeared after ${maxBackPresses} BACK presses`);
     }
     await this.tap(this.hamburgerIcon);
-    await this.tap('~Schedule overview');
+    await this.tap('~Schedule Overview');
     await this.waitFor(this.deliveriesTitle);
   }
 }

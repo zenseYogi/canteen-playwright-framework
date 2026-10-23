@@ -43,7 +43,7 @@ export class AdhocDeliveryScreen extends BaseScreen {
   // (Office Coffee Service) is the Coffee LOB's tag here, confirmed live:
   // selecting one and submitting made the Coffee LOB badge appear on Home
   // (0/1) and on the target account's card (build 0.1.76, 2026-08-06).
-  private readonly serviceField = '//android.view.View[contains(@content-desc,"Search by type or number")]';
+  readonly serviceField = '//android.view.View[contains(@content-desc,"Search by type or number")]';
   private readonly coffeeServiceRow = '//android.view.View[contains(@content-desc,"OCS/Pantry")]';
   private readonly marketServiceRow = '//android.view.View[contains(@content-desc,"- Market")]';
   // The service picker's own search box - present whether or not the list
@@ -61,6 +61,112 @@ export class AdhocDeliveryScreen extends BaseScreen {
   async isCustomerFieldVisible(): Promise<boolean> {
     return this.isVisible(this.customerField);
   }
+
+
+
+  async getAllMachineNumbers(maxScrolls = 2): Promise<number[]> {
+    const machineNumbers = new Set<number>();
+    let stalls = 0;
+    for (let i = 0; i < maxScrolls; i++) {
+      const machineElements = await this.driver.$$(
+        '//android.view.View[@content-desc]'
+      );
+      for (const element of machineElements) {
+        const contentDesc = await element.getAttribute('content-desc');
+        if (
+          !contentDesc ||
+          contentDesc === 'Select Service' ||
+          contentDesc === 'Vending' ||
+          contentDesc === 'Scrim'
+        ) {
+          continue;
+        }
+        const firstLine = contentDesc.split('\n')[0];
+        const match = firstLine.match(/\b(\d+)\b(?=\s*-\s*Vending)/);
+        if (match) {
+          machineNumbers.add(Number(match[1]));
+        }
+      }
+      const canScrollFurther = await this.driver.executeScript(
+        'mobile: scrollGesture',
+        [{
+          left: 100,
+          top: 600,
+          width: 800,
+          height: 1200,
+          direction: 'down',
+          percent: 0.8
+        }]
+      ) as boolean;
+      if (!canScrollFurther) {
+        stalls++;
+        if (stalls >= 2) {
+          break;
+        }
+        await this.driver.pause(500);
+        continue;
+      }
+      stalls = 0;
+      await this.driver.pause(300);
+    }
+    return [...machineNumbers];
+  }
+
+
+  async getAllAccountNames(maxScrolls = 5): Promise<string[]> {
+    const accountNames = new Set<string>();
+    let stalls = 0;
+    for (let i = 0; i < maxScrolls; i++) {
+      const accountElements = await this.driver.$$(
+        '//android.widget.ScrollView//android.view.View[@content-desc]'
+      );
+      for (const element of accountElements) {
+        const contentDesc = await element.getAttribute('content-desc');
+        if (
+          !contentDesc ||
+          contentDesc === 'Select an account' ||
+          contentDesc === 'Scrim'
+        ) {
+          continue;
+        }
+        const accountName = contentDesc.split('\n')[0].trim();
+        if (accountName) {
+          accountNames.add(accountName);
+        }
+      }
+      const canScrollFurther = await this.driver.executeScript(
+        'mobile: scrollGesture',
+        [{
+          left: 100,
+          top: 600,
+          width: 800,
+          height: 1200,
+          direction: 'down',
+          percent: 0.8
+        }]
+      ) as boolean;
+      if (!canScrollFurther) {
+        stalls++;
+        if (stalls >= 2) {
+          break;
+        }
+        await this.driver.pause(500);
+        continue;
+      }
+      stalls = 0;
+      await this.driver.pause(300);
+    }
+    return [...accountNames];
+  }
+
+
+
+
+
+
+
+
+  
 
   /**
    * Whether the screen's SUBMIT control is present, under either label.
@@ -91,6 +197,9 @@ export class AdhocDeliveryScreen extends BaseScreen {
     await this.tap(this.customerField);
     const search = await this.driver.$(this.accountSearchField);
     await search.waitForExist({ timeout: 10_000 });
+     if(name=='') {
+      return;
+    }
     await search.click();
     for (const ch of name) {
       await this.driver.keys(ch);
@@ -149,17 +258,17 @@ export class AdhocDeliveryScreen extends BaseScreen {
   async clearAccountSearch(): Promise<void> {
     const icon = await this.driver.$(this.modalClearIcon);
     if (await icon.isDisplayed().catch(() => false)) {
-      await icon.click().catch(() => {});
+      await icon.click().catch(() => { });
     } else {
       const search = await this.driver.$(this.accountSearchField);
-      await search.clearValue().catch(() => {});
+      await search.clearValue().catch(() => { });
     }
     await this.driver
       .waitUntil(async () => (await this.getResultRowCount().catch(() => 0)) > 0, {
         timeout: 10_000,
         interval: 500
       })
-      .catch(() => {});
+      .catch(() => { });
   }
 
   /** The X inside a search modal's field - the only clickable ImageView on these sheets. */
@@ -187,7 +296,7 @@ export class AdhocDeliveryScreen extends BaseScreen {
   // "Select an account"/"Select Service" label, the "Scrim" backdrop) never
   // have - so this reliably skips those without needing to know any actual
   // account/service name in advance.
-  private readonly firstMultilineRow = '//android.view.View[@clickable="true" and contains(@content-desc, "\n")]';
+  readonly firstMultilineRow = '//android.view.View[@clickable="true" and contains(@content-desc, "\n")]';
 
   /**
    * Selects the FIRST row in an already-open, already-searched account

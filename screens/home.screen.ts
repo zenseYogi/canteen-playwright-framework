@@ -102,7 +102,7 @@ export class HomeScreen extends BaseScreen {
 
   /** Whether the nav drawer is open, per its own "Schedule overview" menu item - the hamburger icon itself is hidden behind the drawer once open, so this (not hamburgerIcon) is the visibility signal. */
   async isNavigationMenuVisible(): Promise<boolean> {
-    return this.isVisible('~Schedule overview');
+    return this.isVisible('~Schedule Overview');
   }
 
   /** Closes the nav drawer via hardware back - the hamburger icon is hidden while the drawer is open, so re-tapping it isn't an option. */
@@ -507,6 +507,10 @@ export class HomeScreen extends BaseScreen {
         await this.tap(this.backButton);
         if (await this.isVisible('~Yes')) {
           await this.tap('~Yes');
+        }else if (await this.isVisible('~No')) {
+          await this.tap('~No');
+        }else if (await this.isVisible('~Cancel')) {
+          await this.tap('~Cancel');
         }
       }else if(await this.isVisible('~Scrim')){
         await this.tap('~Scrim');
@@ -553,10 +557,10 @@ export class HomeScreen extends BaseScreen {
     // any test's own logic. Same non-idempotent-navigation family as the
     // Settings-expanded bug. The drawer's own item is the reliable tell that
     // it is open.
-    if (!(await this.isVisible('~Schedule overview'))) {
+    if (!(await this.isVisible('~Schedule Overview'))) {
       await this.tap(this.hamburgerIcon);
     }
-    await this.tap('~Schedule overview');
+    await this.tap('~Schedule Overview');
     await this.scrollScheduleToTop();
     await this.waitFor(this.deliveriesTitle);
   }

@@ -32,7 +32,7 @@ export class CoffeeServiceScreen extends BaseScreen {
   // note on why it's a preceding-sibling of Before Photos, not a fixed
   // string - varies per location).
   private readonly serviceStopLocationHeader =
-    '//android.view.View[starts-with(@content-desc,"Before Photos")]/preceding-sibling::android.view.View[1]';
+    '//android.view.View[starts-with(@content-desc,"Delivery")]/preceding-sibling::android.view.View[1]';
 
   // Excel TC001-TC035 (Coffee "Header"/"Completing an equipment audit").
   // Live-verified 2026-07-28 (build 0.1.76, Route 10/YESTERDAY, "Alan B.
@@ -362,7 +362,19 @@ export class CoffeeServiceScreen extends BaseScreen {
 
   /** C-TC-012 - how many saved presale orders the Pre-sales summary lists. */
   async getSavedPresaleCount(): Promise<number> {
-    return [...(await this.driver.$$(this.savedPresaleRow))].length;
+    if(await this.isVisible('~Log Pre-Sales by Order')){
+        return 0;
+      }
+    const el = await this.driver.$(
+      '//android.view.View[starts-with(@content-desc,"Items")]'
+    );
+    const contentDesc = await el.getAttribute('content-desc');
+    const match = contentDesc?.match(/Items\s*\n\s*(\d+)/);
+    if (!match) {
+      
+      throw new Error(`Unable to extract Items count from: ${contentDesc}`);
+    }
+    return Number(match[1]);
   }
 
   // ==== C-TC-017: the Back-arrow "Complete Pre-sale" confirmation ====
@@ -832,7 +844,7 @@ export class CoffeeServiceScreen extends BaseScreen {
    * empty list instead of tracking deltas against unbounded prior state.
    */
   async deleteAllDeliveryProducts(): Promise<void> {
-    for (;;) {
+    for (; ;) {
       const remaining = await this.driver.$$(this.deliveryProductRowAny);
       const count = await remaining.length;
       if (count === 0) {
@@ -861,30 +873,55 @@ export class CoffeeServiceScreen extends BaseScreen {
    * lands as "04" - live-verified 2026-08-25. The value is numerically
    * correct; callers should compare with Number(), not string equality.
    */
+  // async setDeliveredQuantity(value: string): Promise<void> {
+  //   const field = await this.driver.$(this.deliveredQtyField);
+  //   await field.waitForDisplayed({ timeout: 15_000 });
+  //   await field.click();
+
+  //   for (const digit of value) {
+  //           await (await this.driver.$(`~${digit}`)).click();
+  //   }
+
+  //   // await field.setValue(value);
+  //   // A signed delivery raises the edit confirmation HERE - on the value
+  //   // actually changing, not on opening the screen or focusing the field.
+  //   // Its Yes button does nothing (see BUG note below), so there is no way
+  //   // forward: dismiss with Cancel to leave the app usable, and fail with an
+  //   // explanation rather than letting the caller's next read time out against
+  //   // a modal and report a missing element.
+  //   if (await this.dismissSignedDeliveryEditIfPresent(3_000)) {
+  //     throw new Error(
+  //       'This delivery is already SIGNED, and a signed delivery cannot be edited on this build - ' +
+  //         'the confirmation dialog\'s "Yes" is unresponsive (see dismissSignedDeliveryEditIfPresent). ' +
+  //         'Discovery should have rejected this station; pick one whose Delivery tile is not yet green.'
+  //     );
+  //   }
+  // }
+
+
   async setDeliveredQuantity(value: string): Promise<void> {
     const field = await this.driver.$(this.deliveredQtyField);
     await field.waitForDisplayed({ timeout: 15_000 });
     await field.click();
 
-    for (const digit of value) {
-            await (await this.driver.$(`~${digit}`)).click();
+    // Use keypad for numeric values
+    if (/^\d+$/.test(value)) {
+      for (const digit of value) {
+        await (await this.driver.$(`~${digit}`)).click();
+      }
+    } else {
+      await field.setValue(value);
     }
-
-    // await field.setValue(value);
-    // A signed delivery raises the edit confirmation HERE - on the value
-    // actually changing, not on opening the screen or focusing the field.
-    // Its Yes button does nothing (see BUG note below), so there is no way
-    // forward: dismiss with Cancel to leave the app usable, and fail with an
-    // explanation rather than letting the caller's next read time out against
-    // a modal and report a missing element.
     if (await this.dismissSignedDeliveryEditIfPresent(3_000)) {
       throw new Error(
         'This delivery is already SIGNED, and a signed delivery cannot be edited on this build - ' +
-          'the confirmation dialog\'s "Yes" is unresponsive (see dismissSignedDeliveryEditIfPresent). ' +
-          'Discovery should have rejected this station; pick one whose Delivery tile is not yet green.'
+        'the confirmation dialog\'s "Yes" is unresponsive (see dismissSignedDeliveryEditIfPresent). ' +
+        'Discovery should have rejected this station; pick one whose Delivery tile is not yet green.'
       );
     }
   }
+
+
 
   async editDeliveredQuantity(value: string): Promise<void> {
     const field = await this.driver.$(this.deliveredQtyField);
@@ -892,9 +929,9 @@ export class CoffeeServiceScreen extends BaseScreen {
     await field.click();
 
     for (const digit of value) {
-            await (await this.driver.$(`~${digit}`)).click();
+      await (await this.driver.$(`~${digit}`)).click();
     }
-    
+
   }
 
   // ---- The signed-delivery edit confirmation, and the bug in it ----
@@ -1205,6 +1242,13 @@ export class CoffeeServiceScreen extends BaseScreen {
         break;
       }
       await this.scrollUp();
+      await this.scrollUp({
+        left: 100,
+        top: 800,
+        width: 800,
+        height: 1200,
+        percent: 0.7
+      });
     }
     await this.waitFor(this.deliverySummaryTable);
   }
@@ -1317,6 +1361,15 @@ export class CoffeeServiceScreen extends BaseScreen {
     return raw === 'null' ? '' : raw;
   }
 
+
+ async getLocationHeader(): Promise<string> {
+    const locationHeader = await this.driver.$(
+        '(//android.view.View[contains(@content-desc,"Stop ")]/following-sibling::android.view.View)[1]'
+    );
+
+    return ((await locationHeader.getAttribute('content-desc')) ?? '').trim();
+}
+
   /** Excel TC004/TC006 - opens Equipment audit and confirms its own page title. */
   async openEquipmentAudit(): Promise<void> {
     await this.tap(this.equipmentAudit);
@@ -1404,6 +1457,15 @@ export class CoffeeServiceScreen extends BaseScreen {
 
   /** C-TC-002 - opens the Order payment screen from Signing Order's Payment row. */
   async openOrderPayment(): Promise<void> {
+    await this.driver.pause(3000);
+    await this.scrollDown();
+    await this.scrollDown({
+      left: 100,
+      top: 800,
+      width: 800,
+      height: 1200,
+      percent: 0.7 // overlap scroll
+    });
     await this.tap(this.paymentRow);
     await this.waitFor(this.orderPaymentTitle);
   }
@@ -1841,6 +1903,8 @@ export class CoffeeServiceScreen extends BaseScreen {
     return this.hasCompletionGreen(el);
   }
 
+
+
   /**
    * C-TC-054 - the delivery's order number as displayed, or '' if none.
    *
@@ -2038,8 +2102,8 @@ export class CoffeeServiceScreen extends BaseScreen {
     if (values.account) {
       await this.selectAddEquipmentDropdownOption('Account', values.account);
     }
-    await this.selectAddEquipmentDropdownOption('Manufacturer', values.manufacturer);
-    await this.selectAddEquipmentDropdownOption('Model', values.model);
+    await this.selectAddEquipmentDropdownOption('Manufacturer*', values.manufacturer);
+    await this.selectAddEquipmentDropdownOption('Model*', values.model);
     await this.typeAddEquipmentField('Barcode', values.barcode);
     await this.typeAddEquipmentField('Serial Number', values.serialNumber);
     await this.typeAddEquipmentField('Asset Number', values.assetNumber);
@@ -2075,7 +2139,7 @@ export class CoffeeServiceScreen extends BaseScreen {
    */
   async deleteAllEquipment(): Promise<void> {
     const cardSelector = '//android.view.View[contains(@content-desc,"Model:")]';
-    for (;;) {
+    for (; ;) {
       const remaining = await this.driver.$$(cardSelector);
       const count = await remaining.length;
       if (count === 0) {

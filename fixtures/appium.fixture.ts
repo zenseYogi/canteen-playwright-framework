@@ -87,6 +87,10 @@ export async function createMobileSession(): Promise<Browser> {
     hostname: mobileConfig.appium.host,
     port: mobileConfig.appium.port,
     path: mobileConfig.appium.path,
+    // See mobile.config.ts's own comment: cuts WebdriverIO's per-command
+    // log volume, which was behind the worker's "JavaScript heap out of
+    // memory" crash on long-running tests.
+    logLevel: mobileConfig.appium.logLevel,
     capabilities: {
       ...mobileConfig.capabilities,
       // The app is launched via appPackage/appActivity (already installed),

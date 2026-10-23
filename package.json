@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "description": "Playwright + TypeScript framework for Compass Canteen (Nexus) mobile automation via Appium",
   "scripts": {
-    "test": "npx playwright test",
-    "test:mobile": "npx playwright test --project=mobile",
-    "test:headed": "npx playwright test --project=mobile --headed",
+    "test": "set NODE_OPTIONS=--max-old-space-size=8192&& npx playwright test",
+    "test:mobile": "set NODE_OPTIONS=--max-old-space-size=8192&& npx playwright test --project=mobile",
+    "test:headed": "set NODE_OPTIONS=--max-old-space-size=8192&& npx playwright test --project=mobile --headed",
     "report": "npx playwright show-report reports/html"
   },
   "dependencies": {
