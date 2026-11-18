@@ -514,6 +514,8 @@ export class HomeScreen extends BaseScreen {
         }
       }else if(await this.isVisible('~Scrim')){
         await this.tap('~Scrim');
+      }else if(await this.isVisible('~Schedule Overview')){
+        await this.tap('~Schedule Overview');
       }else {
         await this.pressKeyCode(4);
       }

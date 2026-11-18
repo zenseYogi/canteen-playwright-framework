@@ -35,7 +35,7 @@ export class DashboardScreen extends BaseScreen {
   // ("market\n1 Service stations "), matching coffee/vending's convention -
   // the capitalized version was simply wrong, not a real quirk.
   private readonly marketLob = '//android.widget.ImageView[contains(@content-desc,"market")]';
-  private readonly coffeeLob = '//android.widget.ImageView[contains(@content-desc,"Coffee")]';
+  private readonly coffeeLob = '//android.widget.ImageView[contains(@content-desc,"Coffee") or contains(@content-desc,"coffee")]';
   private readonly vendingLob = '//android.widget.ImageView[contains(@content-desc,"vending")]';
 
   private lobSelector(lob: Lob): string {

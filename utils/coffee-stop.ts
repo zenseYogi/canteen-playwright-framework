@@ -84,6 +84,8 @@ export async function reachCoffeeStop(
   const dashboard = new DashboardScreen(driver);
   const coffee = new CoffeeServiceScreen(driver);
 
+  const failures: string[] = [];
+  const note = (m: string) => { failures.push(m); console.log(m); };
   const attempt = async (name: string): Promise<boolean> => {
     await home.returnToHome();
     // Must SCROLL to the row - Home renders only a few of the route's stops at
@@ -91,12 +93,12 @@ export async function reachCoffeeStop(
     // reach the first few.
     const opened = await dashboard.scrollToAndClickLocationByName(name).catch(() => false);
     if (!opened) {
-      console.log(`[attempt] ${name}: could not open the stop`);
+      note(`[attempt] ${name}: could not open the stop`);
       return false;
     }
     const hasCoffee = await dashboard.isLobCardVisible('coffee').catch(() => false);
     if (!hasCoffee) {
-      console.log(`[attempt] ${name}: no coffee LOB card`);
+      note(`[attempt] ${name}: no coffee LOB card`);
       return false;
     }
     console.log(`[attempt] ${name}: opened, coffee card present`);
@@ -116,7 +118,7 @@ export async function reachCoffeeStop(
       try {
         await dashboard.openNthServiceStation('coffee', position);
       } catch (error) {
-        console.log(`[attempt] ${name}/${position}: could not open station - ${(error as Error).message.split('\n')[0]}`);
+        note(`[attempt] ${name}/${position}: could not open station - ${(error as Error).message.split('\n')[0]}`);
         break;
       }
       // Errors from qualify are LOGGED, not silently swallowed. A bare
@@ -131,7 +133,7 @@ export async function reachCoffeeStop(
         // name, which is unanswerable from the screen alone.
         qualified = await qualify(coffee, name);
       } catch (error) {
-        console.log(`[attempt] ${name}/${position}: qualify threw - ${(error as Error).message.split('\n')[0]}`);
+        note(`[attempt] ${name}/${position}: qualify threw - ${(error as Error).message.split('\n')[0]}`);
       }
       if (qualified) return true;
       // Back to this stop's detail to try the next station. Re-navigated from
@@ -159,7 +161,7 @@ export async function reachCoffeeStop(
   const remainingStops = allStops.filter(
     n => !ordered.includes(n) && !exclude.includes(n));
   if (remainingStops.length === 0) {
-    throw new Error(`No Coffee stop satisfying "${label}" found (tried all ${allStops.length} stop(s)).`);
+    throw new Error(`No Coffee stop satisfying "${label}" found (tried all ${allStops.length} stop(s): ${allStops.join(', ')}). Reasons: ${failures.join(' | ') || 'none'}`);
   }
 
 
@@ -173,6 +175,6 @@ export async function reachCoffeeStop(
     }
   }
   throw new Error(
-    `No Coffee stop satisfying "${label}" found (tried ${ordered.length} preferred + ${scanned} scanned).`
+    `No Coffee stop satisfying "${label}" found (tried ${ordered.length} preferred + ${scanned} scanned). Reasons: ${failures.join(' | ') || 'none'}`
   );
 }

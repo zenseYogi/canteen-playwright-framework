@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { defineConfig } from '@playwright/test';
 
 // Generate a unique timestamp string (e.g., 2026-08-18_18-59-00)

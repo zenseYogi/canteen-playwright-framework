@@ -247,7 +247,7 @@ export class MenuScreen extends BaseScreen {
 
     await this.driver.$(this.deviceInfoHeader).waitForDisplayed({ timeout: 10000 });
 
-    
+
   }
 
   /**
@@ -723,16 +723,35 @@ export class MenuScreen extends BaseScreen {
     await card.waitForDisplayed({ timeout: 10000 });
     const contentDesc =
       (await card.getAttribute('content-desc')) ?? '';
-    const expectedText = `${productName}\nx${expectedQty}`;
+    const expectedText = `${productName}\nqty: ${expectedQty}`;
     expect(contentDesc).toContain(expectedText);
   }
 
+  // async expandProductDetails(routeName: string): Promise<void> {
+  //   // const icon = await this.driver.$(`//android.view.View[contains(@content-desc,"${routeName}")]`);
+  //   const icon = await this.driver.$(`//android.view.View[contains(@content-desc,"${routeName}")]/android.view.View`
+  //   );
+  //   await icon.waitForDisplayed({ timeout: 10000 });
+  //   await icon.click();
+  // }
+
+  readonly secondArrow = `//android.view.View[contains(@content-desc,"Total Products")]/android.view.View[2]`;
+  readonly firstArrow = `//android.view.View[contains(@content-desc,"Total Products")]/android.view.View[1]`;
+  
+  
   async expandProductDetails(routeName: string): Promise<void> {
-    // const icon = await this.driver.$(`//android.view.View[contains(@content-desc,"${routeName}")]`);
-    const icon = await this.driver.$(`//android.view.View[contains(@content-desc,"${routeName}")]/android.view.View`
-    );
-    await icon.waitForDisplayed({ timeout: 10000 });
-    await icon.click();
+    if (await this.isVisible(this.secondArrow)) {
+      var arrow = await this.driver.$(this.secondArrow);
+    } else if (await this.isVisible(this.firstArrow)) {
+      var arrow = await this.driver.$(this.firstArrow);
+    } else {
+      throw new Error(
+        `Arrow to expand product details is not visible for route: ${routeName}`
+      );
+    }
+
+    await arrow.waitForDisplayed({ timeout: 10000 });
+    await arrow.click();
   }
 
   // const productDetailsIcon = `//android.view.View[contains(@content-desc,"${routeName}")]/android.view.View`
@@ -750,6 +769,39 @@ export class MenuScreen extends BaseScreen {
     await icon.waitForDisplayed({ timeout: 10000 });
     await icon.click();
   }
+
+
+
+
+  async openRouteInventoryProductDetails(routeName: string): Promise<void> {
+    const card = await this.driver.$(
+      `//android.view.View[contains(@content-desc,"${routeName}")]`
+    );
+
+    const location = await card.getLocation();
+    const size = await card.getSize();
+
+    const x = Math.round(location.x + size.width / 2);
+    const y = Math.round(location.y + size.height * 0.77);
+
+    await this.driver.execute('mobile: clickGesture', {
+      x,
+      y,
+    });
+  }
+
+
+
+
+
+
+
+
+
+
+
+
+
   private readonly anyRouteOption = '//android.view.View[starts-with(@content-desc,"Route ")]';
 
   /**
@@ -1138,6 +1190,7 @@ export class MenuScreen extends BaseScreen {
   // }
 
 
+  readonly addInventoryProductButton = '//android.view.View[@content-desc="Inventory Logs"]/following-sibling::android.widget.Button[1]';
   /**
    * Adds one or more products into the selected Route Inventory tab.
    *
@@ -1156,6 +1209,7 @@ export class MenuScreen extends BaseScreen {
     await this.openTab(lob, type);
     let lastAddedProduct = '';
     for (let i = 0; i < count; i++) {
+      this.tap(this.addInventoryProductButton);
       lastAddedProduct = await this.searchAndSelect(searchTerm);
     }
     lastAddedProduct = await this.getProductName();
@@ -1260,8 +1314,9 @@ export class MenuScreen extends BaseScreen {
    */
   async deleteRouteInventoryProduct(lob: string, productName: string): Promise<void> {
     await this.tap(this.lobTab(lob));
-    await this.waitFor(this.addedProductRow(productName));
-    await this.tap(this.addedProductRow(productName));
+    await this.openRouteInventoryProductDetails(productName);
+    // await this.waitFor(this.addedProductRow(productName));
+    // await this.tap(this.addedProductRow(productName));
     await this.waitFor(this.recordByHint(productName));
     await this.deleteProductTest(productName);
   }

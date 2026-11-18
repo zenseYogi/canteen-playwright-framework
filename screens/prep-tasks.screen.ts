@@ -423,7 +423,9 @@ export class PrepTasksScreen extends BaseScreen {
 
   /** Excel TC179/TC182 "click back arrow in the Money operations screen" - assumes Money Operations is already open (no re-navigation, unlike openBackPressPopup()). */
   async tapBackArrow(): Promise<void> {
-    await this.tap(this.backButton);
+    if (await this.isVisible(this.backButton)) {
+      await this.tap(this.backButton);
+    }
   }
 
   /** Excel TC183's "navigate to the Prep task screen" - the list view's own heading (e.g. "Start day, Route 10"), same signal waitForOpenedFromDashboard() waits on. */

@@ -20,3 +20,5 @@ nexus-local-qa-debug-90.apk
 
 # QA build artifacts - large binaries, distributed out of band
 *.apk
+
+.auth/

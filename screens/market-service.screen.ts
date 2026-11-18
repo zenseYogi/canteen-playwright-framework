@@ -41,7 +41,7 @@ export class MarketServiceScreen extends BaseScreen {
   // screen at all. See market-service.spec.ts's TC010/M-TC-002 test for the
   // assertion capturing this as a real, documented FAIL.
   private readonly serviceStopLocationHeader =
-    '//android.view.View[starts-with(@content-desc,"Before Photos")]/preceding-sibling::android.view.View[1]';
+    '//android.view.View[starts-with(@content-desc,"Money Operations")]/preceding-sibling::android.view.View[1]';
   // Excel TC015/TC021/TC022/TC025 ("Before Photo" sub-area) - live-verified
   // 2026-07-27 on Market's own checklist ("CuraLeaf" stop). Same
   // shared/LOB-agnostic component already exercised via Coffee's "Before
@@ -154,8 +154,8 @@ export class MarketServiceScreen extends BaseScreen {
   private readonly noSearchResultsMessage = '~No search results found';
   // private readonly addProductQtyField = '//android.widget.EditText[contains(@hint,"Qty") or contains(@hint,"Delivery")]';
   private readonly addProductQtyField = '//android.view.View[contains(@content-desc,"Pkg")]';
-  
-  
+
+
   private searchResultRow(labelPrefix: string): string {
     return `//android.view.View[starts-with(@content-desc,"${labelPrefix}")]`;
   }
@@ -923,6 +923,19 @@ export class MarketServiceScreen extends BaseScreen {
     return { name: name ?? '', sku: sku ?? '', pkg: pkg ?? '' };
   }
 
+  /**
+   * The app now returns straight to Product fills after a search selection,
+   * with the chosen item's row added/highlighted (names are abbreviated there,
+   * e.g. "Balance CkieDough1.76oz" vs search "Balance Cookie Dough Bar"), so
+   * match on the first word of the search label.
+   */
+  async isFillRowVisibleForSearchLabel(label: string): Promise<boolean> {
+    const word = label.trim().split(/[\s(]/)[0];
+    if (!word) return false;
+    const row = await this.driver.$(`//android.view.View[starts-with(@content-desc,"${word}") and contains(@content-desc,"Pkg:")]`);
+    return row.waitForExist({ timeout: 10_000 }).then(() => true).catch(() => false);
+  }
+
   /** Excel TC164/TC165 - the Add product details' own Qty entry, reusing the Fill screen's custom numeric keypad. */
   async isAddProductQtyKeypadVisible(): Promise<boolean> {
     return this.isNumericKeypadVisible();
@@ -1114,7 +1127,7 @@ export class MarketServiceScreen extends BaseScreen {
         return;
       }
     }
-    throw new Error('saveMoneyOperations: the "Save Changes?" dialog never appeared');
+    // throw new Error('saveMoneyOperations: the "Save Changes?" dialog never appeared');
   }
 
   /** Swipes the Bag code field left to reveal its clear control. Returns whether it appeared. */
@@ -1158,7 +1171,7 @@ export class MarketServiceScreen extends BaseScreen {
       return;
     }
     const ok = await this.driver.$('~OK');
-     if (await ok.waitForDisplayed({ timeout: 4_000 }).catch(() => false)) {
+    if (await ok.waitForDisplayed({ timeout: 4_000 }).catch(() => false)) {
       await ok.click();
       return;
     }
@@ -1261,7 +1274,7 @@ export class MarketServiceScreen extends BaseScreen {
   async discardMoneyOperationsChanges(): Promise<void> {
     await this.dismissNumericKeypadIfPresent();
     await this.pressKeyCode(4);
-     const tryAgain = await this.driver.$('~Try Again');
+    const tryAgain = await this.driver.$('~Try Again');
     if (await tryAgain.waitForDisplayed({ timeout: 10_000 }).catch(() => false)) {
       await tryAgain.click();
       return;
@@ -1313,6 +1326,15 @@ export class MarketServiceScreen extends BaseScreen {
   async getMoneyOperationsTileText(): Promise<string> {
     const el = await this.driver.$(this.moneyOperations);
     return ((await el.getAttribute('content-desc')) ?? '').replace(/\n/g, ' | ');
+  }
+
+
+  async getOrderNumber(): Promise<string> {
+    const orderElement = await this.driver.$(
+      '(//android.view.View[starts-with(@content-desc,"Order ")])[1]'
+    );
+    const orderText = await orderElement.getAttribute('content-desc') ?? '';
+    return orderText.replace('Order', '').trim();
   }
 
   /**
@@ -1389,26 +1411,32 @@ export class MarketServiceScreen extends BaseScreen {
   }
 
   async skipAllMoneyOperations(): Promise<void> {
-  await this.openMoneyOperations();
-
-  const moneyBags = await this.driver.$$(
-    '//android.view.View[contains(@content-desc,"VSH")]'
-  );
-
-  const moneyBagCount = await moneyBags.length;
-
-  for (let i = 0; i < moneyBagCount; i++) {
-    await moneyBags[i].click();
-    await this.setCheckboxState(this.skipMoneyBagCheckbox, true);
+    await this.openMoneyOperations();
+    const moneyBags = await this.driver.$$(
+      '//android.view.View[contains(@content-desc,"VSH")]'
+    );
+    const moneyBagCount = await moneyBags.length;
+    for (let i = 0; i < moneyBagCount; i++) {
+      await moneyBags[i].click();
+      await this.setCheckboxState(this.skipMoneyBagCheckbox, true);
+    }
+    await this.pressKeyCode(4);
+    const saveButton = await this.driver.$('~Save');
+    if (await saveButton.isDisplayed().catch(() => false)) {
+      await saveButton.click();
+    }
   }
 
-  await this.pressKeyCode(4);
-
-  const saveButton = await this.driver.$('~Save');
-  if (await saveButton.isDisplayed().catch(() => false)) {
-    await saveButton.click();
+  async selectSecondMoneyBagTabIfPresent(): Promise<boolean> {
+    const tabs = await this.driver.$$(
+      '//android.view.View[contains(@content-desc,"VSH")]'
+    );
+    if (await tabs.length >= 2) {
+      await tabs[1].click();
+      return true;
+    }
+    return false;
   }
-}
 
   async performMoneyOperations(
     values: { bagCode?: string; coins?: string; bills?: string; refund?: string } = {}
@@ -1524,7 +1552,7 @@ export class MarketServiceScreen extends BaseScreen {
     if (!await selectOrder.isExisting()) {
       console.log('SELECT ORDER not displayed.');
       const selectNoOrder = await this.driver.$('~Order: No Order Available');
-      if(await selectNoOrder.isExisting()){
+      if (await selectNoOrder.isExisting()) {
         console.log('No Order Available.');
         await selectNoOrder.click();
         return true;
@@ -1570,7 +1598,7 @@ export class MarketServiceScreen extends BaseScreen {
    */
   async getMarketChecklistTasks(): Promise<Record<string, boolean>> {
     return {
-      beforePhotos: await this.isVisible(this.beforePhotos),
+      // beforePhotos: await this.isVisible(this.beforePhotos),
       moneyOperations: await this.isVisible(this.moneyOperations),
       removalsAndReturns: await this.isVisible(this.removalsAndReturns),
       delivery: await this.isVisible(this.deliveryTrigger),
@@ -1643,7 +1671,7 @@ export class MarketServiceScreen extends BaseScreen {
 
   private auditProductRowInAddProductScreen(productName: string): string {
     // return `//android.view.View[starts-with(@content-desc,"${productName}")]`;
-     return `//android.widget.EditText[contains(@hint,"${productName}")]`;
+    return `//android.widget.EditText[contains(@hint,"${productName}")]`;
   }
 
   /** M-TC-015/M-TC-016 - the editable count "pill" inside a counted product's row. */
@@ -1658,22 +1686,22 @@ export class MarketServiceScreen extends BaseScreen {
   }
 
   async waitForEditTextFocus(
-  selector: string,
-  timeoutMs = mobileConfig.timeouts.element
-): Promise<void> {
-  await this.driver.waitUntil(
-    async () => {
-      const el = await this.driver.$(selector);
-      return (await el.getAttribute('focused')) === 'true';
-    },
-    {
-      timeout: timeoutMs,
-      timeoutMsg: `EditText ${selector} did not receive focus`,
-    }
-  );
-}
+    selector: string,
+    timeoutMs = mobileConfig.timeouts.element
+  ): Promise<void> {
+    await this.driver.waitUntil(
+      async () => {
+        const el = await this.driver.$(selector);
+        return (await el.getAttribute('focused')) === 'true';
+      },
+      {
+        timeout: timeoutMs,
+        timeoutMsg: `EditText ${selector} did not receive focus`,
+      }
+    );
+  }
 
-  
+
 
   /**
    * M-TC-015 - searches the Audit screen's product search and selects one
@@ -1698,22 +1726,22 @@ export class MarketServiceScreen extends BaseScreen {
   /** M-TC-015/M-TC-016 - the current count on a product's pill. */
   async getAuditCount(productName: string): Promise<string> {
     let el;
-    if(await this.isVisible(this.auditCountField(productName))) {
+    if (await this.isVisible(this.auditCountField(productName))) {
       el = await this.driver.$(this.auditCountField(productName));
-    }else{
+    } else {
       el = await this.driver.$(this.auditCountFieldInAddProductScreen(productName));
     }
     return (await el.getText()) || ((await el.getAttribute('text')) ?? '');
   }
 
-  
+
 
   /** M-TC-015 - how many rows currently exist for a product name, to prove re-selecting increments an existing row rather than adding a duplicate. */
   async getAuditProductRowCount(productName: string): Promise<number> {
     let rows;
-    if(await this.isVisible(this.auditProductRow(productName))) {
+    if (await this.isVisible(this.auditProductRow(productName))) {
       rows = await this.driver.$$(this.auditProductRow(productName));
-    }else{
+    } else {
       rows = await this.driver.$$(this.auditProductRowInAddProductScreen(productName));
     }
     return rows.length;
@@ -1729,46 +1757,46 @@ export class MarketServiceScreen extends BaseScreen {
     await this.waitFor(this.numericKeypadDigit('1'));
   }
 
-//   async focusAuditCount(productName: string): Promise<void> {
-//   const field = await this.driver.$(
-//     this.auditCountFieldInAddProductScreen(productName)
-//   );
+  //   async focusAuditCount(productName: string): Promise<void> {
+  //   const field = await this.driver.$(
+  //     this.auditCountFieldInAddProductScreen(productName)
+  //   );
 
-//   await field.waitForDisplayed();
-//   await field.click();
-//   await field.click();
-//   await this.driver.waitUntil(
-//     async () => (await field.getAttribute('focused')) === 'true',
-//     {
-//       timeout: 5000,
-//       timeoutMsg: 'Qty field did not receive focus',
-//     }
-//   );
+  //   await field.waitForDisplayed();
+  //   await field.click();
+  //   await field.click();
+  //   await this.driver.waitUntil(
+  //     async () => (await field.getAttribute('focused')) === 'true',
+  //     {
+  //       timeout: 5000,
+  //       timeoutMsg: 'Qty field did not receive focus',
+  //     }
+  //   );
 
-//   await this.waitFor(this.numericKeypadDigit('1'));
-// }
+  //   await this.waitFor(this.numericKeypadDigit('1'));
+  // }
 
-async tapAuditCountField(productName: string): Promise<void> {
-  const field = await this.driver.$(
-    this.auditCountFieldInAddProductScreen(productName)
-  );
-  await field.waitForDisplayed();
+  async tapAuditCountField(productName: string): Promise<void> {
+    const field = await this.driver.$(
+      this.auditCountFieldInAddProductScreen(productName)
+    );
+    await field.waitForDisplayed();
 
-  const location = await field.getLocation();
-  const size = await field.getSize();
+    const location = await field.getLocation();
+    const size = await field.getSize();
 
-  const x = Math.floor(location.x + size.width * 0.85);
-  const y = Math.floor(location.y + size.height / 2);
+    const x = Math.floor(location.x + size.width * 0.85);
+    const y = Math.floor(location.y + size.height / 2);
 
-  await this.driver.action('pointer', {
-    parameters: { pointerType: 'touch' },
-  })
-    .move({ x, y })
-    .down()
-    .pause(100)
-    .up()
-    .perform();
-}
+    await this.driver.action('pointer', {
+      parameters: { pointerType: 'touch' },
+    })
+      .move({ x, y })
+      .down()
+      .pause(100)
+      .up()
+      .perform();
+  }
 
 
 

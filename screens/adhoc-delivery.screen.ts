@@ -15,7 +15,8 @@ import { BaseScreen } from './base.screen';
  * a live page-source dump.
  */
 export class AdhocDeliveryScreen extends BaseScreen {
-  private readonly titleText = '//android.view.View[@content-desc="Add Delivery"]';
+  // private readonly titleText = '//android.view.View[@content-desc="Add Delivery"]';
+  private readonly titleText = '//android.view.View[@content-desc="Select Location"]';
   // CORRECTED 2026-08-20 (live-verified via raw uiautomator dump): this
   // field now carries NO hint/content-desc attribute at all (placeholder
   // text "Search account, location, or kiosk" isn't exposed via any
@@ -487,6 +488,6 @@ export class AdhocDeliveryScreen extends BaseScreen {
       await this.tap(this.addDeliveryButton);
       return;
     }
-    await this.tap(this.continueButton);
+    // await this.tap(this.continueButton);
   }
 }

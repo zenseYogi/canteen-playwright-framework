@@ -1003,7 +1003,7 @@ export class CoffeeServiceScreen extends BaseScreen {
     if (!(await this.isSignedDeliveryEditWarningVisible())) {
       return false;
     }
-    await this.tap('~Yes');
+    await this.tap('~Ok');
     await this.driver
       .waitUntil(async () => !(await this.isSignedDeliveryEditWarningVisible()), { timeout: 20_000, interval: 1_000 })
       .catch(() => undefined);
@@ -1536,6 +1536,17 @@ export class CoffeeServiceScreen extends BaseScreen {
     return [...(await this.driver.$$(this.deliveryProductRowAny))].length;
   }
 
+  // /** C-TC-011/C-TC-014 - how many product rows the Deliveries list currently shows. */
+  // async getDeliveryProductRow(): Promise<number> {
+  //   return [...(await this.driver.$$('//android.view.View[contains(@content-desc,"Pkg:")]'))].length;
+  // }
+
+  private getDeliveryProductRow(productName: string): string {
+    return `//android.view.View[contains(@content-desc,"Pkg:") and contains(@content-desc,'${productName}')]`;
+  }
+
+
+
   /**
    * C-TC-014 - the first delivery product row's full label, e.g.
    * "CanteenSugrCanister20oz (Pkg: 24) (Price: 117.26) Ordered -".
@@ -1636,16 +1647,19 @@ export class CoffeeServiceScreen extends BaseScreen {
   /** C-TC-047 - puts focus on the Nth Delivered quantity field without changing its value. */
   async focusDeliveredQty(index: number): Promise<void> {
     const fields = [...(await this.driver.$$(this.deliveredQtyField))];
+    if (index < 0 || index >= fields.length) {
+      throw new Error(`Requested Delivered quantity focus index ${index} but only ${fields.length} fields are visible.`);
+    }
     await fields[index].click();
   }
 
-  /** C-TC-047 - the app keypad's unlabelled right-column controls (arrows/backspace/done), top to bottom. */
+  /** C-TC-047 - the app keypad's unlabeled right-column controls (arrows/backspace/done), top to bottom. */
   async getKeypadSideControls(): Promise<any[]> {
     const out: { el: any; y: number }[] = [];
     for (const b of [...(await this.driver.$$('//android.widget.Button'))]) {
-      const desc = (await b.getAttribute('content-desc')) ?? '';
+      const desc = (await b.getAttribute('content-desc').catch(() => '') ?? '')
       const loc = await b.getLocation();
-      if (desc === 'null' && loc.x > 700 && loc.y > 1500) {
+      if ((desc === 'null' || desc === '') && loc.x > 700 && loc.y > 1500) {
         out.push({ el: b, y: loc.y });
       }
     }
@@ -1664,6 +1678,11 @@ export class CoffeeServiceScreen extends BaseScreen {
   /** C-TC-011 - swipes the first product row left, revealing its delete control. These rows register the FAST gesture, unlike the saved-presale row. */
   async revealDeliveryProductDelete(): Promise<void> {
     await this.revealRowDelete(this.deliveryProductRowAny);
+  }
+
+  /** C-TC-011 - swipes the first product row left, revealing its delete control. These rows register the FAST gesture, unlike the saved-presale row. */
+  async revealDeliveryProductDeleteByProductName(productName: string): Promise<void> {
+    await this.revealRowDelete(this.getDeliveryProductRow(productName));
   }
 
   /** C-TC-011 - whether the delete control revealed by revealDeliveryProductDelete() is showing. */

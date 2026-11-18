@@ -118,6 +118,8 @@ export async function loginAndWaitForMfa(driver: Browser, loginId?: string, pass
 
 /** Extracted from loginAndWaitForMfa so the KEEP_APP_SESSION resume path (see its own note above) can reuse the exact same route-setup/select-day handling as a fresh login, instead of duplicating it. */
 async function handlePostAuthScreen(driver: Browser, postAuthScreen: import('../screens/mfa.screen').PostAuthScreen): Promise<void> {
+ 
+ 
   if (postAuthScreen === 'route-setup') {
     const routeSetup = new RouteSetupScreen(driver);
     // Already on the gate screen - no navigation via Settings needed.

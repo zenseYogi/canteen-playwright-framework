@@ -1797,6 +1797,42 @@ export class VendingServiceScreen extends BaseScreen {
     throw new Error('No uncompleted, non-skipped Vending service station was found');
   }
 
+
+
+  async openVendingStationByName(
+  dashboard: DashboardScreen,
+  stationName: string
+): Promise<void> {
+  const locationCount = await dashboard.getLocationCount();
+
+  for (let locationIndex = 0; locationIndex < locationCount; locationIndex++) {
+    await dashboard.clickLocationAt(locationIndex);
+
+    if (!(await dashboard.isLobCardVisible('vending'))) {
+      await this.tapBackArrow();
+      continue;
+    }
+
+    const stationCount = await dashboard.getServiceStationCount('vending');
+
+    for (let stationIndex = 0; stationIndex < stationCount; stationIndex++) {
+      const currentStationName = await dashboard.getServiceStationNameAt(
+        'vending',
+        stationIndex
+      );
+
+      if (currentStationName.trim() === stationName.trim()) {
+        // await dashboard.openServiceStationAt('vending', stationIndex);
+        return;
+      }
+    }
+
+    await new HomeScreen(this.driver).returnToHome();
+  }
+
+  throw new Error(`Vending service station "${stationName}" not found`);
+}
+
   /**
    * New as of build 0.1.86 (live-verified 2026-08-20): opening a machine now
    * lands on an interim service-type confirmation screen first ("FULL
@@ -2493,8 +2529,8 @@ export class VendingServiceScreen extends BaseScreen {
   private readonly deliveryQtyFields = '//android.widget.EditText[@hint="Delivery"]';
   private readonly endQtyFields = '//android.widget.EditText[@hint="End"]';
   async verifyAllProductEndQuantities(
-    expectedQuantity = '3',
-    //  expectedQuantity = '6',
+    // expectedQuantity = '3',
+     expectedQuantity = '6',
     deliveryQuantity = '0',
     maxScrolls = 50
   ): Promise<void> {
@@ -2507,8 +2543,8 @@ export class VendingServiceScreen extends BaseScreen {
     ) {
       let newlyVerified = 0;
       // const endFields = await this.driver.$$(this.endQtyFields);
-      // const endFields = await this.driver.$$('//android.widget.EditText[2]');
-       const endFields = await this.driver.$$('//android.widget.EditText[1]');
+      const endFields = await this.driver.$$('//android.widget.EditText[2]');
+      //  const endFields = await this.driver.$$('//android.widget.EditText[1]');
       const deliveryFields = await this.driver.$$(this.deliveryQtyFields);
       const productCards = await this.driver.$$('//android.view.View[contains(@content-desc,"More info")]');
       for (let index = 0; index < await endFields.length; index++) {

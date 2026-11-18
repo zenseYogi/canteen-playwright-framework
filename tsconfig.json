@@ -13,9 +13,10 @@
     "paths": {
       "@config/*": ["config/*"],
       "@fixtures/*": ["fixtures/*"],
-      "@screens/*": ["screens/*"]
+      "@screens/*": ["screens/*"],
+      "@utils/*": ["utils/*"]
     }
   },
-  "include": ["config/**/*", "fixtures/**/*", "screens/**/*", "tests/**/*", "playwright.config.ts"],
+  "include": ["config/**/*", "fixtures/**/*", "screens/**/*", "utils/**/*", "tests/**/*", "playwright.config.ts"],
   "exclude": ["node_modules", "reports"]
 }

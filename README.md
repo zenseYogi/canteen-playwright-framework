@@ -32,6 +32,7 @@ TEST_PASSWORD_RouteDriver=...
 ```
 
 Key route/day defaults live in `config/mobile.config.ts` and are env-overridable (`ROUTE_OPERATION_SEARCH`, `ROUTE_LABEL`, `ROUTE_DAY`, etc.) — see that file for the full list.
+Portal URLs default to the test endpoints in `config/portal-urls.ts`. To target another environment, set `MARKET_PORTAL_ORDER_SEARCH_URL` and/or `COFFEE_PORTAL_URL` in `.env`.
 
 ## Running tests
 

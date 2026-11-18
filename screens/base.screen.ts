@@ -249,6 +249,12 @@ export class BaseScreen {
     return el.isDisplayed().catch(() => false);
   }
 
+  async isFocused(selector: string): Promise<boolean> {
+    const el = await this.driver.$(selector);
+    // return el.isFocused().catch(() => false);
+    return (await el.getAttribute('focused').catch(() => 'false')) === 'true';
+  }
+
   // ---- Build 0.1.92 sync-failure recovery ----
   //
   // New in build 0.1.92 (live-verified 2026-08-31): route syncing now fails

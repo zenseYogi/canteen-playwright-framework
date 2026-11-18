@@ -64,7 +64,7 @@ export const mobileConfig = {
     operationLabel: process.env.ROUTE_OPERATION_LABEL || 'Charlotte, NC',
     routeSearch: process.env.ROUTE_SEARCH || 'Route 103',
     routeLabel: process.env.ROUTE_LABEL || 'Route 103',
-    day: (process.env.ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
+    day: (process.env.ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'YESTERDAY'
   },
 
   // defaultRoute: {
@@ -115,10 +115,10 @@ export const mobileConfig = {
 vendingRoute: {
     operationSearch: process.env.VENDING_OPERATION_SEARCH || 'Asheville',
     operationLabel: process.env.VENDING_OPERATION_LABEL || 'Asheville, NC',
-    routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 723',
-    // routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 790',
-    routeLabel: process.env.VENDING_ROUTE_LABEL || 'Route 723',
-    day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
+    routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 790',
+    // routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 723',
+    routeLabel: process.env.VENDING_ROUTE_LABEL || 'Route 790',
+    day: (process.env.VENDING_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'YESTERDAY'
   },
 
   //routeSearch: process.env.VENDING_ROUTE_SEARCH || 'Route 790',
@@ -151,8 +151,7 @@ vendingRoute: {
     // missing accounts/stops, which read as data gaps but was this setting.
     // The YESTERDAY default dates back to when the seeded data sat on a
     // fixed calendar date; it now rolls with the current day.
-    day: (process.env.COFFEE_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TOMORROW'
-  },
+    day: (process.env.COFFEE_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'YESTERDAY'},
   // PBI 850155 (Ad-hoc Scheduling, TC025/TC028) needs a genuinely zero-delivery
   // day to test the empty-state UI - defaultRoute/vendingRoute both had real
   // seeded data on every day by the time this was needed. Miami, FL / Route 001

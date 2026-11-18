@@ -383,7 +383,7 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
   // cannot tell "the gap is still there" from "the setup broke", and the setup
   // here (reaching End Day at all) is exactly what has been shifting.
 
-  test.only(
+  test(
     'ED-TC-007: Unused Kits should NOT be shown for Coffee, or when no stop was skipped',
     { tag: ['@EndDay-ED-TC-007'] },
     async ({ driver }) => {
@@ -393,7 +393,7 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
       const home = new HomeScreen(driver);
       const endDay = new EndDayScreen(driver);
 
-      await loginAndEnsureRoute(driver, { ...mobileConfig.coffeeRoute, day: 'TODAY' });
+      await loginAndEnsureRoute(driver, { ...mobileConfig.coffeeRoute, day: 'TOMORROW' });
       await prepTasks.openFromHamburgerMenu();
       await prepTasks.ensureFullDayPrepComplete();
       await home.returnToHome();
@@ -467,7 +467,7 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
   // its warning that the same gesture reveals a DELETE in other contexts. The
   // outcome is contextual, so this asserts what it expects rather than
   // trusting the gesture.
-  test.only(
+  test(
     'ED-TC-008: a Coffee service station offers no Skip Stop, and Transfers offers Route to Warehouse',
     { tag: ['@EndDay-ED-TC-008'] },
     async ({ driver }) => {
@@ -478,7 +478,8 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
       const transfers = new TransfersScreen(driver);
 
       await test.step('Log in, ensure Charlotte 103/YESTERDAY, complete Start Day', async () => {
-        await loginAndEnsureRoute(driver, { ...mobileConfig.coffeeRoute, day: 'TODAY' });
+        // await loginAndEnsureRoute(driver, { ...mobileConfig.coffeeRoute, day: 'TODAY' });
+        await loginAndEnsureRoute(driver, { ...mobileConfig.coffeeRoute });
         await prepTasks.openFromHamburgerMenu();
         await prepTasks.ensureFullDayPrepComplete();
         await home.returnToHome();
@@ -721,7 +722,8 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
       const endDay = new EndDayScreen(driver);
 
       await test.step('Log in and ensure the Market route on the day carrying its data', async () => {
-        await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute, day: 'TODAY' });
+        // await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute, day: 'TODAY' });
+        await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute });
         await home.returnToHome();
       });
 
@@ -849,7 +851,8 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
       const endDay = new EndDayScreen(driver);
 
       await test.step('Log in and switch to the Market route (Miami 001)', async () => {
-        await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute, day: 'TODAY' });
+        // await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute, day: 'TODAY' });
+        await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute });
         await home.returnToHome();
       });
 
@@ -895,6 +898,12 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
         // Done is offered but deliberately NOT tapped - see this block's note.
         // expect(await endDay.isDoneVisible()).toBe(true);
         expect(await endDay.isDoneEnabled()).toBe(true);
+
+        // await endDay.tapContinue();
+        // //Reports page
+        // await endDay.tapDone();
+        // await endDay.tapClose();
+        //select role
       });
     }
   );
@@ -926,7 +935,7 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
   // destructive in the moment and self-healing by the end, per the above.
   test(
     'ED-TC-014/015/016: Done uploads and confirms, Close exits the flow, and the day selector returns',
-    { tag: ['@EndDay-ED-TC-014', '@EndDay-ED-TC-015', '@EndDay-ED-TC-016'] },
+    { tag: ['@EndDay-ED-TC-013','@EndDay-ED-TC-014', '@EndDay-ED-TC-015', '@EndDay-ED-TC-016'] },
     async ({ driver }) => {
       test.setTimeout(1_800_000);
       const home = new HomeScreen(driver);
@@ -934,7 +943,8 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
       const route = new RouteSetupScreen(driver);
 
       await test.step('Log in and ensure the Market route on the day carrying its data', async () => {
-        await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute, day: 'TODAY' });
+        // await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute, day: 'TODAY' });
+        await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute });
         await home.returnToHome();
       });
 
@@ -957,8 +967,29 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
           await endDay.tapContinue();
         }
         await expect.poll(() => endDay.isReportsScreenVisible(), { timeout: 30_000 }).toBe(true);
+        // expect(await endDay.isDoneEnabled()).toBe(true);
+      });
+
+
+      await test.step('ED-TC-013: the header carries the date and route number', async () => {
+        const header = await endDay.getReportsHeader();
+        console.log(`[ED-TC-013] header = ${JSON.stringify(header)}`);
+        expect(header.date).not.toBe('');
+        expect(header.route).not.toBe('');
+      });
+
+      await test.step('ED-TC-013: report categories and their reports are listed', async () => {
+        const categories = await endDay.getReportCategories();
+        const lines = await endDay.getReportLines();
+        console.log(`[ED-TC-013] categories = ${JSON.stringify(categories)}`);
+        console.log(`[ED-TC-013] report lines = ${JSON.stringify(lines)}`);
+        expect(categories.length).toBeGreaterThan(0);
+        expect(lines.length).toBeGreaterThan(0);
+        // Done is offered but deliberately NOT tapped - see this block's note.
+        // expect(await endDay.isDoneVisible()).toBe(true);
         expect(await endDay.isDoneEnabled()).toBe(true);
       });
+
 
       await test.step('ED-TC-014: Done produces a confirmation carrying date and time', async () => {
         await endDay.tapDone();
@@ -1031,7 +1062,7 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
   //
   // Idempotent: if a previous run already completed a stop with a bag, the
   // setup is skipped and the test goes straight to End Day.
-  test(
+  test.only(
     'ED-TC-010/012: Money Bag Review lists the bag and continues, with no photo requested after it',
     { tag: ['@EndDay-ED-TC-010', '@EndDay-ED-TC-012'] },
     async ({ driver }) => {
@@ -1040,12 +1071,14 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
       const home = new HomeScreen(driver);
       const dashboard = new DashboardScreen(driver);
       const market = new MarketServiceScreen(driver);
+      const route = new RouteSetupScreen(driver);
 
 
       const endDay = new EndDayScreen(driver);
 
       await test.step('Log in and ensure the Market route on the day carrying its data', async () => {
-        await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute, day: 'TODAY' });
+        // await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute, day: 'TODAY' });
+        await loginAndEnsureRoute(driver, { ...mobileConfig.marketRoute });
         await home.returnToHome();
         if (await home.isStartDayVisible()) {
           await prepTasks.openFromHamburgerMenu();
@@ -1062,18 +1095,17 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
           return;
         }
 
-
         const market = await reachMoneyOpsChecklist(driver);
         // await dashboard.clickLocationByPosition('first');
         // await dashboard.openFirstServiceStation('market');
 
-        if (!(await market.isChecklistIconChecked('//android.view.View[starts-with(@content-desc,"Before Photos")]'))) {
-          await market.openBeforePhotos();
-          await market.openSkipPhotoReasonSheet();
-          await market.enterSkipPhotoReason("Camera can't focus and take clear picture");
-          await market.waitForSkipPhotoSubmitEnabled(true);
-          await market.confirmSkipPhoto();
-        }
+        // if (!(await market.isChecklistIconChecked('//android.view.View[starts-with(@content-desc,"Before Photos")]'))) {
+        //   await market.openBeforePhotos();
+        //   await market.openSkipPhotoReasonSheet();
+        //   await market.enterSkipPhotoReason("Camera can't focus and take clear picture");
+        //   await market.waitForSkipPhotoSubmitEnabled(true);
+        //   await market.confirmSkipPhoto();
+        // }
         if (!(await market.isChecklistIconChecked('//android.view.View[starts-with(@content-desc,"Delivery")]'))) {
           await market.openFills();
           await market.ensureFillsSubmittable();
@@ -1096,7 +1128,7 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
           );
 
           await market.tap('~Add');
-         await market.isCountTypeModalVisible();
+          await market.isCountTypeModalVisible();
           await market.tap('~Continue');
         }
 
@@ -1202,6 +1234,25 @@ test.describe('End Day - regression suite (ED-TC-xxx)', () => {
         // ED-TC-012: nothing photo-related anywhere on the way.
         expect(screen.toLowerCase()).not.toContain('photo');
         expect(await endDay.isPhotoModalVisible().then((m) => m.takePhoto || m.skipPhoto)).toBe(false);
+      });
+
+       await test.step('ED-TC-014: Done produces a confirmation carrying date and time', async () => {
+        await endDay.tapDone();
+        await expect.poll(() => endDay.isSyncCompletePopupVisible(), { timeout: 60_000 }).toBe(true);
+      });
+
+      await test.step('ED-TC-015: Close exits the End Day flow', async () => {
+        await endDay.tapClose();
+        await expect.soft.poll(() => endDay.isSelectRoleScreenDisplayed(), { timeout: 60_000 }).toBe(true);
+        await endDay.selectRole('CSM');
+        await expect.poll(() => endDay.isSelectDayVisible(), { timeout: 60_000 }).toBe(true);
+      });
+
+      await test.step('ED-TC-016: the day selector returns, offering today', async () => {
+        const options = await endDay.getSelectDateOptions();
+        expect(options.length).toBeGreaterThan(0);
+        expect(await endDay.isTodayInMiddleOfDateSelector()).toBeTruthy();
+        await route.selectDay(mobileConfig.marketRoute.day);
       });
     }
   );
