@@ -34,34 +34,33 @@ export class DashboardScreen extends BaseScreen {
   // actual per-location LOB card's content-desc is lowercase
   // ("market\n1 Service stations "), matching coffee/vending's convention -
   // the capitalized version was simply wrong, not a real quirk.
-  private readonly marketLob = '//android.widget.ImageView[contains(@content-desc,"market")]';
-  private readonly coffeeLob = '//android.widget.ImageView[contains(@content-desc,"Coffee") or contains(@content-desc,"coffee")]';
-  private readonly vendingLob = '//android.widget.ImageView[contains(@content-desc,"vending")]';
+  private lobHeader(lob: Lob): string {
+    const description = "translate(@content-desc,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')";
+    return `//*[contains(${description},"${lob}") and contains(${description},"service station")]`;
+  }
+
+  private modernLobStation(lob: Lob): string {
+    const description = "translate(@content-desc,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')";
+    return `//android.view.View[@clickable="true" and starts-with(${description},"${lob.toLowerCase()}")]`;
+  }
+
+  private modernLobStationAt(lob: Lob, position: Position): string {
+    const index = positionToIndex(position, 1);
+    return `(${this.modernLobStation(lob)})[${index}]`;
+  }
 
   private lobSelector(lob: Lob): string {
-    return { coffee: this.coffeeLob, market: this.marketLob, vending: this.vendingLob }[lob];
+    return this.lobHeader(lob);
   }
 
-  // Live-verified (build 0.1.73): a service station row under an expanded
-  // LOB card has content-desc "{LocationName}\n{lob}" (e.g. "CuraLeaf\nmarket") -
-  // an android.view.View, distinct from the LOB card's own ImageView tile.
-  // Only confirmed against a single-service-station example; not yet tested
-  // with more than one station under a card.
   private firstServiceStationUnder(lob: Lob): string {
-    return `//android.view.View[contains(@content-desc,"${lob}")]`;
+    const description = "translate(@content-desc,'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')";
+    return `//android.view.View[contains(${description},"${lob}") and not(contains(${description},"service station"))]`;
   }
 
-  // CORRECTED (live-verified against build 0.1.76, a Vending-only route with
-  // multiple machines per stop): firstServiceStationUnder()'s
-  // contains(@content-desc,"vending") assumption breaks down here - the LOB
-  // card's own header is an android.widget.ImageView with content-desc
-  // "vending\n3 Service stations " (which the View-only xpath correctly
-  // skips), but each actual machine row (e.g. "61241 - Lg Snacks\nBreakroom")
-  // is arbitrary per-machine data with NO "vending" substring at all - so
-  // the old xpath matches nothing once a LOB has more than one station.
-  // This position-based alternative walks from the card header (which DOES
-  // reliably start with the lob name) to its Nth following View sibling
-  // instead of relying on the row's own text.
+  // For multi-station LOBs, machine/station row descriptions may not contain
+  // the LOB name. This position-based locator walks from the LOB header to
+  // its Nth following View sibling instead of relying on row text.
   private nthServiceStationUnder(lob: Lob, position: Position): string {
     // +1: the card header's immediate first View sibling is a non-clickable
     // numeric badge - not a service station row at all. Actual station rows
@@ -74,16 +73,16 @@ export class DashboardScreen extends BaseScreen {
     // getServiceStationProgress() below, which read this same node
     // properly instead of just skipping past it.
     const index = positionToIndex(position, 1) + 1;
-    return `//android.widget.ImageView[starts-with(@content-desc,"${lob}")]/following-sibling::android.view.View[${index}]`;
+    return `${this.lobHeader(lob)}/following-sibling::android.view.View[${index}]`;
   }
 
   private serviceStationAtIndex(lob: Lob, index: number): string {
-    return `//android.widget.ImageView[starts-with(@content-desc,"${lob}")]/following-sibling::android.view.View[${index + 2}]`;
+    return `${this.lobHeader(lob)}/following-sibling::android.view.View[${index + 2}]`;
   }
 
   /** M-TC-008 "updated progress bar" - the LOB card's completion-progress node, immediately following its header (see nthServiceStationUnder's own corrected note). */
   private serviceStationProgress(lob: Lob): string {
-    return `//android.widget.ImageView[starts-with(@content-desc,"${lob}")]/following-sibling::android.view.View[1]`;
+    return `${this.lobHeader(lob)}/following-sibling::android.view.View[1]`;
   }
 
   /** M-TC-008 "updated progress bar" - reads the LOB card's completion percentage (0-100). Assumes the card is already expanded (see openFirstServiceStation/openNthServiceStation). */
@@ -122,12 +121,22 @@ export class DashboardScreen extends BaseScreen {
 
   /** Like openFirstServiceStation, but for LOBs with more than one service station per stop (confirmed needed for Vending, and for Market stops like FedEx's "Breakroom" + "Homestead Warehouse"). */
   async openNthServiceStation(lob: Lob, position: Position): Promise<void> {
+    const modernStations = await this.driver.$$(this.modernLobStation(lob));
+    if (await modernStations.length > 0) {
+      const index = positionToIndex(position, 0);
+      if (index >= await modernStations.length) {
+        throw new Error(`No ${position} ${lob} station is visible`);
+      }
+      await this.tap(this.modernLobStationAt(lob, position));
+      return;
+    }
+
     await this.clickLob(lob);
     await this.tap(this.nthServiceStationUnder(lob, position));
   }
 
   private serviceStationByName(lob: Lob, stationName: string): string {
-    return `//android.widget.ImageView[starts-with(@content-desc,"${lob}")]
+    return `${this.lobHeader(lob)}
           /following-sibling::android.view.View[contains(@content-desc,"${stationName}")]`;
   }
   // async openServiceStationByName(
@@ -254,6 +263,17 @@ export class DashboardScreen extends BaseScreen {
     lob: Lob,
     position: Position
   ): Promise<string> {
+    const modernStations = await this.driver.$$(this.modernLobStation(lob));
+    if (await modernStations.length > 0) {
+      const index = positionToIndex(position, 0);
+      const station = modernStations[index];
+      if (!station) {
+        throw new Error(`No ${position} ${lob} station is visible`);
+      }
+      const description = (await station.getAttribute('content-desc')) ?? '';
+      return description.split('\n').pop()?.trim() ?? '';
+    }
+
     await this.clickLob(lob);
     const locator = this.nthServiceStationUnder(lob, position);
     const station = await this.driver.$(locator);
@@ -265,6 +285,12 @@ export class DashboardScreen extends BaseScreen {
 
   /** Whether a given position's service station row exists under the (already-expanded, or about-to-expand) LOB card - a quick presence check callers can use instead of eating openNthServiceStation's full tap timeout on a LOB with fewer stations than expected. */
   async isNthServiceStationVisible(lob: Lob, position: Position): Promise<boolean> {
+    const modernStations = await this.driver.$$(this.modernLobStation(lob));
+    if (await modernStations.length > 0) {
+      const index = positionToIndex(position, 0);
+      return index < await modernStations.length && modernStations[index].isDisplayed().catch(() => false);
+    }
+
     await this.clickLob(lob);
     return this.isVisible(this.nthServiceStationUnder(lob, position));
   }
@@ -279,8 +305,16 @@ export class DashboardScreen extends BaseScreen {
    * walked through live.
    */
   async openFirstServiceStation(lob: Lob): Promise<void> {
-    await this.clickLob(lob);
+    // Newer stop screens expose the LOB/station label directly, without the
+    // expandable "N Service stations" header used by older builds.
+    if (await this.isVisible(this.lobHeader(lob))) {
+      await this.clickLob(lob);
+    }
     await this.tap(this.firstServiceStationUnder(lob));
+  }
+
+  async openFirstServiceStationMarket(lob: Lob): Promise<void> {
+    await this.openFirstServiceStation(lob);
   }
 
   /**
@@ -311,7 +345,8 @@ export class DashboardScreen extends BaseScreen {
       const target = await this.driver.$$(targetLocator);
 
       if (await target.length > 0 && await target[0].isDisplayed()) {
-        await target[0].click();
+        await this.tapWhenSettled(targetLocator);
+        // await this.waitFor(this.stopOverviewBadge, 15_000);
         return;
       }
 
@@ -665,17 +700,38 @@ export class DashboardScreen extends BaseScreen {
 
   /** Whether the given LOB's card is present at all on the current location-detail screen - distinct from clickLob (which assumes it exists and expands it). */
   async isLobCardVisible(lob: Lob): Promise<boolean> {
-    return this.isVisible(this.lobSelector(lob));
+    return (await this.isVisible(this.lobHeader(lob))) ||
+      (await this.isVisible(this.modernLobStation(lob)));
   }
 
-  /** Market TC007 "view the Market dropdown" - the LOB tile's own content-desc (e.g. "market\n1 Service stations "), a real station-count + dropdown-arrow tile regardless of how many stations that count actually is. Assumes the Stop Overview screen is already open. */
+  /** Reads the legacy LOB header or the adjacent station-count row in the newer inline schedule layout. */
   async getLobCardText(lob: Lob): Promise<string> {
-    const el = await this.driver.$(this.lobSelector(lob));
-    return (await el.getAttribute('content-desc')) ?? '';
+    const legacyHeader = await this.driver.$(this.lobHeader(lob));
+    if (await legacyHeader.isExisting()) {
+      return (await legacyHeader.getAttribute('content-desc')) ?? '';
+    }
+
+    const modernCountRow =
+      `${this.modernLobStation(lob)}/preceding-sibling::android.view.View[contains(@content-desc,"Service stations")]`;
+    const countRow = await this.driver.$(modernCountRow);
+    if (await countRow.isExisting()) {
+      return (await countRow.getAttribute('content-desc')) ?? '';
+    }
+
+    throw new Error(`getLobCardText: no ${lob} LOB header or station-count row is visible`);
   }
 
   /** Market TC008 "open the list of service stations" - expands the LOB card (clickLob()) and returns every visible station row's content-desc. */
   async getServiceStationNames(lob: Lob): Promise<string[]> {
+    if (await this.isVisible(this.modernLobStation(lob))) {
+      const modernRows = await this.driver.$$(this.modernLobStation(lob));
+      const names: string[] = [];
+      for (const row of modernRows) {
+        names.push((await row.getAttribute('content-desc')) ?? '');
+      }
+      return names;
+    }
+
     await this.clickLob(lob);
     const rows = await this.driver.$$(`//android.view.View[contains(@content-desc,"${lob}")]`);
     const names: string[] = [];
@@ -809,6 +865,9 @@ export class DashboardScreen extends BaseScreen {
    * first station row is already visible before tapping at all.
    */
   async clickLob(lob: Lob): Promise<void> {
+    if (await this.isVisible(this.modernLobStation(lob))) {
+      return;
+    }
     const alreadyExpanded = await this.isVisible(this.nthServiceStationUnder(lob, 'first'));
     if (alreadyExpanded) {
       return;

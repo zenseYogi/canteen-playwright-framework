@@ -223,7 +223,7 @@ function dateForDaySelection(day: DaySelection): Date {
 
 
 
-function parseHomeDate(text: string): Date | undefined {
+function parseHomeDate(text: string, referenceDate: Date): Date | undefined {
   const value = text.trim();
 
   const abbreviated =
@@ -235,10 +235,8 @@ function parseHomeDate(text: string): Date | undefined {
     );
 
     if (month >= 0) {
-      const year = new Date().getFullYear();
-
       return new Date(
-        year,
+        referenceDate.getFullYear(),
         month,
         Number(abbreviated[1]),
         0,
@@ -338,24 +336,10 @@ async function isOnRoute(
   if (!(await home.isLoaded())) {
     return false;
   }
-  const [routeText, dateText] = await Promise.all([home.getRouteBadgeText(), home.getCurrentDateText()]);
-  // PIN_CURRENT_DAY=true - environment escape hatch, off by default.
-  //
-  // Build 0.1.92 cannot change the selected DAY: the post-change sync fails,
-  // Retry resyncs, and the app then skips the Select Day sheet entirely and
-  // keeps whatever day it was already on (see the 0.1.92 notes in
-  // RouteSetupScreen). The ROUTE change itself does apply - confirmed live,
-  // the app reached "Start day, Route 103" when asked - so only the day is
-  // unreachable. With day enforcement on, every test asks for a day that can
-  // never arrive and burns its whole timeout waiting for that sheet.
-  //
-  // This flag skips the DAY check only; the route must still match, so a run
-  // still lands on the right route. It exists to get real coverage data out
-  // of a broken environment, so anything it produces must be reported as
-  // "run on the app's current day", never as a clean pass - and any test
-  // that genuinely asserts a specific date is expected to fail under it.
+  const routeText = await home.getRouteBadgeText();
+  const dateText = await home.getCurrentDateText(routeText);
   const expectedDate = dateForDaySelection(route.day);
-  const actualDate = parseHomeDate(dateText);
+  const actualDate = parseHomeDate(dateText, expectedDate);
   if (!actualDate || actualDate.getFullYear() !== expectedDate.getFullYear() || actualDate.getMonth() !== expectedDate.getMonth() || actualDate.getDate() !== expectedDate.getDate()) {
     return false;
   }
@@ -365,21 +349,7 @@ async function isOnRoute(
     if (currentRoute !== targetRoute) {
       return false;
     }
-    // AMBIGUOUS ROUTE NUMBERS - added 2026-09-02 after a real miss.
-    //
-    // Home's badge shows the route NUMBER only, never the operation, and two
-    // configured routes share the number "001": Charlotte 001 (emptyRoute)
-    // and Miami 001 (marketRoute). So a matching badge does NOT prove we are
-    // on the right one, and this returned true while the app sat on the other
-    // city's route - no switch was attempted.
-    //
-    // That is how TC025 came to assert "0 deliveries" against Miami 001 and
-    // receive 3: it asked for the empty route, was told it was already there,
-    // and measured the wrong one. Silent, and it looked like a data problem.
-    //
-    // When another configured route shares this number under a DIFFERENT
-    // operation, refuse to confirm and let the caller switch. The cost is one
-    // redundant switch; the alternative is measuring the wrong route.
+
     const configuredRoutes = [
       mobileConfig.defaultRoute,
       mobileConfig.vendingRoute,
@@ -395,22 +365,7 @@ async function isOnRoute(
     if (distinctOperations.size <= 1) {
       return true;
     }
-    // SOFTENED 2026-09-03. Refusing outright was too blunt: "001" is ambiguous
-    // for EVERY caller, so a suite pinned to Miami 001 re-ran Route Setup on
-    // every single test even while sitting on exactly the right route and day -
-    // caught live by the new [route] log line ("found route 001 / September 2 -
-    // switching" when September 2 was already correct). That spends the most
-    // failure-prone step in the framework 40 times for nothing.
-    //
-    // The two routes sharing "001" are distinguishable by DATA: emptyRoute
-    // (Charlotte 001) is guaranteed to carry zero deliveries by design - that
-    // is the entire reason it exists - while marketRoute (Miami 001) carries
-    // real ones. So a non-zero count proves we are NOT on the empty route, and
-    // a zero count proves we are not on a populated one.
-    //
-    // Still refuses when the count cannot be read, and when the count is 0 and
-    // a populated route was wanted (Miami 001 legitimately reads 0 once every
-    // stop is completed) - in both cases a redundant switch is the safe answer.
+    
     const deliveries = await home.getDeliveriesCount().catch(() => -1);
     if (deliveries < 0) {
       return false;

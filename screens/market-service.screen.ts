@@ -1682,7 +1682,9 @@ export class MarketServiceScreen extends BaseScreen {
 
   /** M-TC-015/M-TC-016 - the editable count "pill" inside a counted product's row. */
   private auditCountFieldInAddProductScreen(productName: string): string {
-    return `//android.widget.EditText[contains(@hint,"${productName}")]`;
+    // return `//android.widget.EditText[contains(@hint,"${productName}")]`;
+     return `//android.view.View[starts-with(@content-desc,"${productName}")]//android.widget.EditText`;
+    
   }
 
   async waitForEditTextFocus(
@@ -1719,7 +1721,7 @@ export class MarketServiceScreen extends BaseScreen {
     await field.setValue(searchTerm);
     await this.driver.pause(2000);
     await this.tap(`//android.view.View[starts-with(@content-desc,"${resultPrefix}")]`);
-    await this.waitFor(`//android.widget.EditText[contains(@hint,"${productName}")]`);
+    await this.waitFor(`//android.view.View[starts-with(@content-desc,"${productName}")]//android.widget.EditText`);
     // await this.waitFor(this.auditCountField(productName));
   }
 

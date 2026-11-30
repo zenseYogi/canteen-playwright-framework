@@ -1522,7 +1522,7 @@ test.describe('Vending - Product fills (Sort/Filter), Money Operations', () => {
 
   //Pre-requisite: Data Dependency Wet(UNITED FACILITIES INC, 20013 - Hot Beverage) & 
   // Changer machines(BNSF Railway/80012 - Bill Changers)
-  test.skip(
+  test(
     'Spot Service is not offered for Wet or Changer machines',
     { tag: ['@V-TC-034', '@V-TC-024', '@V-TC-045', '@V-TC-045', '@V-TC-002'] },
     async () => {

@@ -155,20 +155,26 @@ export class HomeScreen extends BaseScreen {
     
   }
   /**
-   * TC007 "view the System Date" - the day/date badge in the navigation bar
-   * (e.g. "Yesterday, Thu 23 Jul").
-   *
-   * CORRECTED 2026-08-20: callers landing on Home right after
-   * returnToHome()/loginAndEnsureRoute() can beat the same background-sync
-   * settle delay documented on waitForDashboardLoaded - the badge isn't in
-   * the tree yet, and a bare $().getAttribute() throws "element wasn't
-   * found" instead of returning ''. Waits for it first, same pattern as
-   * waitForDashboardLoaded.
+   * TC007 "view the System Date". Returns the standalone date badge when
+   * present, or extracts the date from the combined route/date label used by
+   * recent builds (e.g. "Route 001 • Mon 23 Nov").
    */
-  async getCurrentDateText(): Promise<string> {
-    await this.waitFor(this.currentDateBadge, 120_000);
-    const el = await this.driver.$(this.currentDateBadge);
-    return (await el.getAttribute('content-desc')) ?? '';
+  async getCurrentDateText(routeText?: string): Promise<string> {
+    const dateElement = await this.driver.$(this.currentDateBadge);
+    if (await dateElement.isExisting()) {
+      const dateText = (await dateElement.getAttribute('content-desc').catch(() => ''))?.trim();
+      if (dateText) {
+        return dateText;
+      }
+    }
+
+    // Recent builds combine the route and date in one accessibility label,
+    // e.g. "Route 001 • Mon 23 Nov", instead of exposing a separate date node.
+    const routeAndDateText = routeText ?? await this.getRouteBadgeText();
+    const combinedDate =
+      /(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+\d{1,2}\s+[A-Za-z]{3}(?:\s+\d{4})?/i.exec(routeAndDateText) ??
+      /(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s*\d{4}/i.exec(routeAndDateText);
+    return combinedDate?.[0] ?? '';
   }
 
   /**
@@ -192,7 +198,7 @@ export class HomeScreen extends BaseScreen {
     return (await el.getAttribute('content-desc').catch(() => '')) ?? '';
   }
 
-  /** TC013 "view Deliveries" / TC014 "view remaining deliveries" (PBI 622025) - parsed from the shared "N Delivery/Deliveries" text. */
+  /** TC013/TC014 - total scheduled deliveries, from either "N Deliveries" or "completed/total Deliveries Completed". */
   async getDeliveriesCount(timeoutMs = 30_000): Promise<number> {
     // Bounded wait, added 2026-09-02. This read used to be completely
     // unguarded - $() straight into getAttribute() - so any caller arriving a
@@ -211,14 +217,19 @@ export class HomeScreen extends BaseScreen {
     await this.waitFor(this.deliveriesTitle, timeoutMs).catch(() => {});
     const el = await this.driver.$(this.deliveriesTitle);
     const desc = (await el.getAttribute('content-desc').catch(() => '')) ?? '';
-    const digits = /(\d+)/.exec(desc)?.[1];
-    if (digits === undefined) {
+    const completedTotal = /^\s*\d+\s*\/\s*(\d+)\s+Deliveries?\s+Completed\b/i.exec(desc);
+    if (completedTotal) {
+      return Number(completedTotal[1]);
+    }
+
+    const count = /(\d+)/.exec(desc)?.[1];
+    if (count === undefined) {
       throw new Error(
-        `getDeliveriesCount: no "N Delivery/Deliveries" node on Home after ${timeoutMs}ms ` +
+        `getDeliveriesCount: could not parse a delivery count after ${timeoutMs}ms ` +
           `(read "${desc}") - the app is most likely not on Home at all`
       );
     }
-    return Number(digits);
+    return Number(count);
   }
 
   /**
@@ -310,8 +321,10 @@ export class HomeScreen extends BaseScreen {
   // a day with 4 real deliveries) - opens an "Add Delivery" screen with a
   // Customer search field and Add Delivery / "+ Add Another Delivery"
   // buttons.
-  private readonly addAdhocDeliveryButton = '//android.view.View[@content-desc="Schedule"]/following-sibling::android.view.View[1]';
+  // private readonly addAdhocDeliveryButton = '//android.view.View[@content-desc="Schedule"]/following-sibling::android.view.View[1]';
+  private readonly addAdhocDeliveryButton = '~section_header_add_cta';
 
+  
   // TC025 "No deliveries available" message - UNVERIFIED locators below.
   // Live-confirmed the SHAPE of this empty state earlier the same day
   // (2026-07-24) on a genuinely zero-delivery day ("0 Delivery", "You do

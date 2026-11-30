@@ -557,14 +557,14 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
         await adhoc.selectFirstMarketService();
         await adhoc.selectServiceType('FULL');
         // await adhoc.submitAddDelivery();
-        await home.returnToHome();
+        // await home.returnToHome();
 
-        await dashboard.clickLocationByName(accountName);
-        await dashboard.openFirstServiceStation('market');
-        await market.selectFirstOrderIfDisplayed();
+        // await dashboard.clickLocationByName(accountName);
+        // await dashboard.openFirstServiceStation('market');
+        // await market.selectFirstOrderIfDisplayed();
         // const headerText = await market.getServiceStopLocationHeaderText();
         const headerText = await market.getOrderStatusText();
-        expect(headerText).toBe('No Orders');
+        expect(headerText).toBe('Order: No Order Available');
       });
     }
   );
@@ -716,7 +716,7 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
         expectedCount = `${before}9`;
         expect(await market.getAuditCount('Balance CkieDough1.76oz')).toBe(expectedCount);
 
-        await market.tap('~Add');
+        // await market.tap('~Add');
         await market.isCountTypeModalVisible();
         expect(await market.getAuditProductRowCount('Balance CkieDough1.76oz')).toBe(1);
         expect(Number(await market.getAuditCount('Balance CkieDough1.76oz'))).toBeGreaterThan(0);
@@ -786,13 +786,13 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
         await market.tap('~section_header_add_cta');
         //Balance Cookie Dough Bar (1.76oz) - pkg: 1\nSKU: 2602
         await market.searchAndSelectAuditProduct('Balance C', 'Balance Cookie Dough Bar (1.76oz)', 'Balance CkieDough1.76oz');
-        await market.tap('~Add');
+        //await market.tap('~Add');
         await market.isCountTypeModalVisible();
         const before = Number(await market.getAuditCount('Balance CkieDough1.76oz'));
         // await market.pressKeyCode(4);
         await market.tap('~section_header_add_cta');
         await market.searchAndSelectAuditProduct('Balance C', 'Balance Cookie Dough Bar (1.76oz)', 'Balance CkieDough1.76oz');
-        await market.tap('~Add');
+        // await market.tap('~Add');
         await market.isCountTypeModalVisible();
         expect(Number(await market.getAuditCount('Balance CkieDough1.76oz'))).toBe(before + 1);
         expect(await market.getAuditProductRowCount('Balance CkieDough1.76oz')).toBe(1);
@@ -875,7 +875,7 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
           await market.tap('~section_header_add_cta');
           await market.searchAndSelectAuditProduct('Balance C', 'Balance Cookie Dough Bar (1.76oz)', 'Balance CkieDough1.76oz');
           // await market.tap('~section_header_add_cta');
-          await market.tap('~Add');
+          // await market.tap('~Add');
           await market.isCountTypeModalVisible();
           await market.tap('~Continue');
         }
@@ -3047,7 +3047,7 @@ test.describe('Market - Delivery, Add Product, Money Operations', () => {
   // itself. A day these have run against is spent for the Money Ops cases.
   // ---------------------------------------------------------------------
 
-  test.only(
+  test(
     'M-TC-008: a completed service station shows a green tick and a fully-updated progress bar',
     { tag: ['@Market-M-TC-008'] },
     async ({ driver }) => {

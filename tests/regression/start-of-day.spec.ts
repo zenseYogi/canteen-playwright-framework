@@ -2317,9 +2317,6 @@ test.describe('Start of Day - session, relaunch and per-LOB ad-hoc', () => {
   // is answered the expected result is unknown, so BOTH SD-TC-018 tests are
   // skipped rather than reported as pass or fail.
   //
-  // test.skip() rather than commenting the block out on purpose: the code stays
-  // compiled and type-checked, the report lists it as skipped instead of it
-  // vanishing silently, and re-enabling is a one-word edit when Anthony replies.
   test(
     'SD-TC-018: an ad-hoc Coffee delivery opens its Deliveries screen',
     { tag: ['@StartOfDay-SD-TC-018'] },

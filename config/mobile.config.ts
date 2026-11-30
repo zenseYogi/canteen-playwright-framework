@@ -200,7 +200,7 @@ vendingRoute: {
     operationLabel: process.env.MARKET_OPERATION_LABEL || 'Miami, FL',
     routeSearch: process.env.MARKET_ROUTE_SEARCH || '001',
     routeLabel: process.env.MARKET_ROUTE_LABEL || 'Route 001',
-    day: (process.env.MARKET_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
+    day: (process.env.MARKET_ROUTE_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'YESTERDAY'
   },
 
   // Money Operations' own day override for marketRoute (used by
@@ -208,6 +208,6 @@ vendingRoute: {
   // tests/regression/market.spec.ts's own MARKET_ROUTE/MARKET_DAY) - Market
   // runs CONSUME a day's orders permanently, so default to YESTERDAY unless
   // MARKET_DAY overrides it.
-  moneyOpsDay: (process.env.MARKET_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY',
-  marketDay: (process.env.MARKET_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'TODAY'
+  moneyOpsDay: (process.env.MARKET_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'YESTERDAY',
+  marketDay: (process.env.MARKET_DAY as 'TODAY' | 'YESTERDAY' | 'TOMORROW') || 'YESTERDAY'
 };
